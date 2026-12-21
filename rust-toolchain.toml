@@ -1,0 +1,5 @@
+# Pinned so clippy's verdict is the same on a laptop and in CI.
+# Bump deliberately, fix new lints in the same commit.
+[toolchain]
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]

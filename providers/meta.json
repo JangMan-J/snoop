@@ -1,0 +1,42 @@
+{
+  "id": "meta",
+  "name": "Meta (Muse Code)",
+  "version": "1.0",
+  "store_apis": ["openai-responses"],
+  "matching": {
+    "hosts": ["api.meta.ai"],
+    "ports": [443, 80],
+    "url_patterns": ["^/v1/responses", "^/muse-code/"],
+    "model_patterns": ["muse"],
+    "header_signatures": []
+  },
+  "payload_aliases": {
+    "model": ["/model"],
+    "max_tokens": ["/max_output_tokens"],
+    "temperature": ["/temperature"],
+    "top_p": ["/top_p"],
+    "top_k": [],
+    "system": ["/instructions"],
+    "messages": ["/input"],
+    "tools": ["/tools"],
+    "tool_choice": ["/tool_choice"],
+    "stream": ["/stream"],
+    "reasoning_effort": ["/reasoning"],
+    "response_format": ["/text"]
+  },
+  "system_prompt": {
+    "shape": "string",
+    "json_pointer": "/instructions",
+    "json_pointers": []
+  },
+  "tools": {"array_pointer": "/tools", "name_pointers": ["/function/name", "/name"]},
+  "catalog": {
+    "path": "/muse-code/models",
+    "origin": "direct",
+    "listing_pointer": "/data",
+    "model_field": "id",
+    "auth_header": "authorization",
+    "auth_prefix": "Bearer ",
+    "auth_env": "META_API_KEY"
+  }
+}

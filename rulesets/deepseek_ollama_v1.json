@@ -1,0 +1,31 @@
+{
+  "id": "deepseek_ollama_v1",
+  "api": "ollama-chat",
+  "version": "v1.0",
+  "rules": [
+    {
+      "rule_id": "rule_deepseek_reasoning_effort",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/reasoning_effort",
+      "source_category": "category_b_gap",
+      "source_ref": "provider.deepseek.reasoningEffort",
+      "expected_treatment_value": "high"
+    },
+    {
+      "rule_id": "rule_ollama_options",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/options",
+      "source_category": "category_b_gap",
+      "source_ref": "provider.ollama.options",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_ollama_keep_alive",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/keep_alive",
+      "source_category": "category_b_gap",
+      "source_ref": "provider.ollama.keepAlive",
+      "expected_treatment_value": null
+    }
+  ]
+}

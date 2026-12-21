@@ -1,0 +1,24 @@
+{
+  "providers": {
+    "fireworks": {
+      "baseUrl": "https://fireworks-gw.corp.example/inference/v1",
+      "api": "openai-completions"
+    },
+    "selfhosted": {
+      "name": "vLLM",
+      "baseUrl": "http://10.1.2.3:8000/v1",
+      "api": "openai-completions",
+      "apiKey": "!pass show vllm",
+      "models": [
+        {
+          "id": "llama",
+          "baseUrl": "http://10.1.2.4:8000/v1"
+        }
+      ]
+    },
+    "abliteration-ai": {
+      "baseUrl": "https://api.abliteration.ai/v1",
+      "api": "openai-responses"
+    }
+  }
+}

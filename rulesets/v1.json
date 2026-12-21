@@ -1,0 +1,301 @@
+{
+  "id": "v1",
+  "api": null,
+  "api_note": "cross-API common rules; applies regardless of API",
+  "version": "v1.0",
+  "rules": [
+    {
+      "rule_id": "rule_transport_url",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/target_url",
+      "source_category": "category_a_config",
+      "source_ref": "transport.url",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_transport_path",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/path",
+      "source_category": "category_a_config",
+      "source_ref": "transport.path",
+      "expected_treatment_value": "/v1/messages"
+    },
+    {
+      "rule_id": "rule_transport_beta_query",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/path",
+      "source_category": "category_b_gap",
+      "source_ref": "transport.query.beta",
+      "expected_treatment_value": "/v1/messages?beta=true"
+    },
+    {
+      "rule_id": "rule_transport_accept_encoding",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/accept-encoding",
+      "source_category": "category_a_config",
+      "source_ref": "transport.headers.acceptEncoding",
+      "expected_treatment_value": "gzip, deflate, br"
+    },
+    {
+      "rule_id": "rule_user_agent_lever",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/user-agent",
+      "source_category": "extension_lever",
+      "source_ref": "pi-anthropic-jang.levers.userAgent",
+      "expected_treatment_value": "claude-cli/2.1.220 (external, cli)"
+    },
+    {
+      "rule_id": "rule_x_anthropic_billing_header",
+      "rule_version": "v1.1",
+      "target_pointer": "/request/raw_body_json/system/0/text",
+      "source_category": "category_b_gap",
+      "source_ref": "pi-anthropic-auth.request-shaping.prependBillingHeader",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_assistant_tool_use_ordering",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/messages/*/content",
+      "source_category": "category_b_gap",
+      "source_ref": "pi-anthropic-auth.request-shaping.splitAssistantToolUseTrailingContent",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_auth_x_app",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/x-app",
+      "source_category": "category_b_gap",
+      "source_ref": "harness.identity.xApp",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_auth_authorization",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/authorization",
+      "source_category": "category_a_config",
+      "source_ref": "auth.header.authorization",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_auth_api_key",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/x-api-key",
+      "source_category": "category_a_config",
+      "source_ref": "auth.header.xApiKey",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_auth_stainless_lang",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/x-stainless-lang",
+      "source_category": "category_b_gap",
+      "source_ref": "sdk.fingerprint.stainlessLang",
+      "expected_treatment_value": "js"
+    },
+    {
+      "rule_id": "rule_auth_dangerous_browser",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/anthropic-dangerous-direct-browser-access",
+      "source_category": "category_b_gap",
+      "source_ref": "harness.browser.dangerousDirectAccess",
+      "expected_treatment_value": "true"
+    },
+    {
+      "rule_id": "rule_anthropic_version",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/anthropic-version",
+      "source_category": "category_a_config",
+      "source_ref": "provider.anthropic.version",
+      "expected_treatment_value": "2023-06-01"
+    },
+    {
+      "rule_id": "rule_beta_context_mgmt",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/anthropic-beta",
+      "source_category": "coupled_rule",
+      "source_ref": "pi-anthropic-jang.REQUIRED_BETA_FOR.contextManagement",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_beta_prompt_caching",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/anthropic-beta",
+      "source_category": "category_b_gap",
+      "source_ref": "provider.anthropic.beta.promptCaching",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_beta_output_128k",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/anthropic-beta",
+      "source_category": "category_b_gap",
+      "source_ref": "provider.anthropic.beta.output128k",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_beta_interleaved_thought",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/anthropic-beta",
+      "source_category": "category_b_gap",
+      "source_ref": "provider.anthropic.beta.interleavedThought",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_openai_beta",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/openai-beta",
+      "source_category": "category_b_gap",
+      "source_ref": "provider.openai.beta.assistants",
+      "expected_treatment_value": "assistants=v2"
+    },
+    {
+      "rule_id": "rule_system_cache_control",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/system/*/cache_control",
+      "source_category": "category_b_gap",
+      "source_ref": "caching.ephemeral.cacheControl1h",
+      "expected_treatment_value": {
+        "type": "ephemeral"
+      }
+    },
+    {
+      "rule_id": "rule_context_management",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/context_management",
+      "source_category": "extension_lever",
+      "source_ref": "pi-anthropic-jang.levers.contextManagement",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_system_harness_sig",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/system",
+      "source_category": "category_b_gap",
+      "source_ref": "harness.fingerprint.systemPromptSignature",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_bare_thinking",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/thinking",
+      "source_category": "extension_lever",
+      "source_ref": "pi-anthropic-jang.levers.bareThinking",
+      "expected_treatment_value": {
+        "type": "enabled",
+        "budget_tokens": 2048
+      }
+    },
+    {
+      "rule_id": "rule_thinking_budget",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/thinking/budget_tokens",
+      "source_category": "category_b_gap",
+      "source_ref": "thinking.budgetTokens",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_thinking_type",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/thinking/type",
+      "source_category": "category_b_gap",
+      "source_ref": "thinking.type",
+      "expected_treatment_value": "enabled"
+    },
+    {
+      "rule_id": "rule_reasoning_effort",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/reasoning_effort",
+      "source_category": "category_b_gap",
+      "source_ref": "provider.openai.reasoningEffort",
+      "expected_treatment_value": "high"
+    },
+    {
+      "rule_id": "rule_tools_schema",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/tools",
+      "source_category": "category_a_config",
+      "source_ref": "tools.schema",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_tools_elements",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/tools/*",
+      "source_category": "category_b_gap",
+      "source_ref": "tools.definitions",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_tool_choice",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/tool_choice",
+      "source_category": "category_a_config",
+      "source_ref": "tools.choice",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_model_id",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/model",
+      "source_category": "category_a_config",
+      "source_ref": "sampling.model",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_model_payload",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/model",
+      "source_category": "category_a_config",
+      "source_ref": "sampling.rawModel",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_max_tokens_lever",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/max_tokens",
+      "source_category": "extension_lever",
+      "source_ref": "pi-anthropic-jang.levers.maxTokens",
+      "expected_treatment_value": 64000
+    },
+    {
+      "rule_id": "rule_temperature",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/temperature",
+      "source_category": "category_a_config",
+      "source_ref": "sampling.temperature",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_top_p",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/top_p",
+      "source_category": "category_a_config",
+      "source_ref": "sampling.topP",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_stream_flag",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/stream",
+      "source_category": "category_a_config",
+      "source_ref": "stream.enabled",
+      "expected_treatment_value": true
+    },
+    {
+      "rule_id": "rule_sse_events_count",
+      "rule_version": "v1.0",
+      "target_pointer": "/response/sse_events_count",
+      "source_category": "category_b_gap",
+      "source_ref": "stream.sseEventsCount",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_response_content_type",
+      "rule_version": "v1.0",
+      "target_pointer": "/response/headers/content-type",
+      "source_category": "category_a_config",
+      "source_ref": "stream.contentType",
+      "expected_treatment_value": "text/event-stream"
+    }
+  ]
+}

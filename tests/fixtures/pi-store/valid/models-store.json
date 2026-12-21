@@ -1,0 +1,99 @@
+{
+  "anthropic": {
+    "checkedAt": 1,
+    "models": [
+      {
+        "id": "m1",
+        "baseUrl": "https://api.anthropic.com",
+        "api": "anthropic-messages",
+        "provider": "anthropic"
+      },
+      {
+        "id": "m2",
+        "baseUrl": "https://api.anthropic.com/",
+        "api": "anthropic-messages"
+      }
+    ]
+  },
+  "google-vertex": {
+    "models": [
+      {
+        "id": "g",
+        "baseUrl": "https://{location}-aiplatform.googleapis.com",
+        "api": "google-vertex"
+      }
+    ]
+  },
+  "fireworks": {
+    "models": [
+      {
+        "id": "a",
+        "baseUrl": "https://api.fireworks.ai/inference",
+        "api": "anthropic-messages"
+      },
+      {
+        "id": "b",
+        "baseUrl": "https://api.fireworks.ai/inference/v1",
+        "api": "openai-completions"
+      }
+    ]
+  },
+  "gateway": {
+    "baseUrl": "https://User:Pw@GW.Example.COM:8443/v1/",
+    "models": {
+      "x": {
+        "baseUrl": "https://model-host.example.net./v1"
+      }
+    }
+  },
+  "regional": {
+    "models": [
+      {
+        "baseUrl": "https://{region}.regional.example.org/v1"
+      }
+    ]
+  },
+  "local": {
+    "models": [
+      {
+        "baseUrl": "http://localhost:11434/v1"
+      },
+      {
+        "baseUrl": "http://[::1]:8080/v1"
+      },
+      {
+        "baseUrl": "http://127.0.0.1:8000"
+      }
+    ]
+  },
+  "skipped": {
+    "models": [
+      {
+        "baseUrl": "ftp://ftp.example.com"
+      },
+      {
+        "baseUrl": "api.noscheme.example.com"
+      },
+      {
+        "baseUrl": "https://{host}"
+      },
+      {
+        "baseUrl": ""
+      },
+      {
+        "baseUrl": 7
+      },
+      {
+        "id": "no-url"
+      },
+      5,
+      null,
+      []
+    ]
+  },
+  "": {
+    "baseUrl": "https://empty-id.example.com"
+  },
+  "nullp": null,
+  "listp": []
+}

@@ -1,0 +1,87 @@
+{
+  "id": "ollama",
+  "name": "Ollama Local Engine",
+  "version": "1.0",
+  "matching": {
+    "hosts": [
+      "localhost",
+      "127.0.0.1"
+    ],
+    "ports": [
+      11434
+    ],
+    "url_patterns": [
+      "^/api/chat",
+      "^/api/generate"
+    ],
+    "model_patterns": [
+      "llama",
+      "qwen",
+      "phi",
+      "gemma"
+    ],
+    "header_signatures": [
+      {
+        "header": "user-agent",
+        "match_type": "prefix",
+        "value": "Ollama/"
+      }
+    ]
+  },
+  "payload_aliases": {
+    "model": [
+      "/model"
+    ],
+    "max_tokens": [
+      "/options/num_predict"
+    ],
+    "temperature": [
+      "/options/temperature"
+    ],
+    "top_p": [
+      "/options/top_p"
+    ],
+    "top_k": [
+      "/options/top_k"
+    ],
+    "system": [
+      "/system",
+      "/messages"
+    ],
+    "messages": [
+      "/messages",
+      "/prompt"
+    ],
+    "tools": [
+      "/tools"
+    ],
+    "tool_choice": [],
+    "stream": [
+      "/stream"
+    ],
+    "reasoning_effort": [
+      "/options/think"
+    ],
+    "response_format": [
+      "/format"
+    ]
+  },
+  "system_prompt": {
+    "shape": "string",
+    "json_pointer": "/system",
+    "text_field": ""
+  },
+  "tools": {
+    "array_pointer": "/tools",
+    "name_pointers": [
+      "/function/name",
+      "/name"
+    ]
+  },
+  "catalog": {
+    "path": "/api/tags",
+    "origin": "direct",
+    "listing_pointer": "/models",
+    "model_field": "name"
+  }
+}

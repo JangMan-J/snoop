@@ -1,0 +1,109 @@
+{
+  "id": "openai",
+  "name": "OpenAI / Codex",
+  "version": "1.0",
+  "store_apis": ["openai-completions"],
+  "matching": {
+    "hosts": [
+      "api.openai.com",
+      "chatgpt.com"
+    ],
+    "ports": [
+      443,
+      80
+    ],
+    "url_patterns": [
+      "^/v1/chat/completions",
+      "^/v1/completions",
+      "^/backend-api/.*/responses$",
+      "^/backend-api/codex"
+    ],
+    "model_patterns": [
+      "gpt",
+      "o1",
+      "o3",
+      "codex"
+    ],
+    "header_signatures": [
+      {
+        "header": "openai-beta",
+        "match_type": "exists"
+      },
+      {
+        "header": "openai-organization",
+        "match_type": "exists"
+      },
+      {
+        "header": "user-agent",
+        "match_type": "regex",
+        "pattern": "(?i)openai|codex|opencode"
+      }
+    ]
+  },
+  "payload_aliases": {
+    "model": [
+      "/model"
+    ],
+    "max_tokens": [
+      "/max_completion_tokens",
+      "/max_tokens",
+      "/max_output_tokens"
+    ],
+    "temperature": [
+      "/temperature"
+    ],
+    "top_p": [
+      "/top_p"
+    ],
+    "top_k": [],
+    "system": [
+      "/messages",
+      "/instructions"
+    ],
+    "messages": [
+      "/messages",
+      "/input"
+    ],
+    "tools": [
+      "/tools"
+    ],
+    "tool_choice": [
+      "/tool_choice"
+    ],
+    "stream": [
+      "/stream"
+    ],
+    "reasoning_effort": [
+      "/reasoning_effort",
+      "/reasoning"
+    ],
+    "response_format": [
+      "/response_format"
+    ]
+  },
+  "system_prompt": {
+    "shape": "system_role_message",
+    "json_pointer": "/messages",
+    "text_field": "content",
+    "json_pointers": [
+      "/input",
+      "/instructions"
+    ]
+  },
+  "tools": {
+    "array_pointer": "/tools",
+    "name_pointers": [
+      "/function/name",
+      "/name"
+    ]
+  },
+  "catalog": {
+    "path": "/v1/models",
+    "origin": "direct",
+    "listing_pointer": "/data",
+    "model_field": "id",
+    "auth_header": "authorization",
+    "auth_prefix": "Bearer ",
+    "auth_env": "OPENAI_API_KEY"
+  }
+}

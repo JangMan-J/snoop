@@ -1,0 +1,120 @@
+{
+  "id": "google_gemini",
+  "name": "Google Gemini",
+  "version": "1.0",
+  "store_apis": ["google-generative-ai", "google-vertex"],
+  "matching": {
+    "hosts": [
+      "generativelanguage.googleapis.com",
+      "us-central1-aiplatform.googleapis.com",
+      "aiplatform.googleapis.com"
+    ],
+    "ports": [
+      443,
+      80
+    ],
+    "url_patterns": [
+      "^/v1beta/models/",
+      "^/v1beta/",
+      "^/v1/projects/",
+      "^/v1beta1/projects/"
+    ],
+    "model_patterns": [
+      "gemini"
+    ],
+    "header_signatures": [
+      {
+        "header": "x-goog-api-client",
+        "match_type": "exists"
+      }
+    ]
+  },
+  "payload_aliases": {
+    "model": [
+      "/model"
+    ],
+    "max_tokens": [
+      "/generationConfig/maxOutputTokens",
+      "/max_output_tokens"
+    ],
+    "temperature": [
+      "/generationConfig/temperature"
+    ],
+    "top_p": [
+      "/generationConfig/topP"
+    ],
+    "top_k": [
+      "/generationConfig/topK"
+    ],
+    "system": [
+      "/systemInstruction"
+    ],
+    "messages": [
+      "/contents"
+    ],
+    "tools": [
+      "/tools"
+    ],
+    "tool_choice": [
+      "/toolConfig/functionCallingConfig"
+    ],
+    "stream": [
+      "/generationConfig/stream"
+    ],
+    "reasoning_effort": [
+      "/generationConfig/thinkingConfig"
+    ],
+    "response_format": [
+      "/generationConfig/responseMimeType"
+    ]
+  },
+  "system_prompt": {
+    "shape": "system_instruction_object",
+    "json_pointer": "/systemInstruction",
+    "text_field": "text"
+  },
+  "tools": {
+    "array_pointer": "/tools/0/functionDeclarations",
+    "name_pointers": [
+      "/name"
+    ]
+  },
+  "catalog": {
+    "path": "/v1beta/models",
+    "origin": "direct",
+    "listing_pointer": "/models",
+    "model_field": "name",
+    "auth_header": "x-goog-api-key",
+    "auth_env": "GEMINI_API_KEY"
+  },
+  "tool_contract": {
+    "tools_pointer": "/tools",
+    "function_declarations_key": "functionDeclarations",
+    "tool_config_pointer": "/toolConfig",
+    "system_instruction_pointer": "/systemInstruction",
+    "contents_pointer": "/contents",
+    "content_parts_key": "parts",
+    "content_role_key": "role",
+    "candidates_pointers": [
+      "/candidates"
+    ],
+    "candidate_parts_pointer": "/content/parts",
+    "finish_reason_key": "finishReason",
+    "usage_pointers": [
+      "/usageMetadata"
+    ],
+    "function_call_key": "functionCall",
+    "function_response_key": "functionResponse",
+    "text_key": "text",
+    "thought_flag_key": "thought",
+    "thought_signature_key": "thoughtSignature",
+    "call_id_key": "id",
+    "call_name_key": "name",
+    "call_args_key": "args",
+    "response_body_key": "response",
+    "response_parts_key": "parts",
+    "inline_data_key": "inlineData",
+    "mime_type_key": "mimeType",
+    "data_key": "data"
+  }
+}

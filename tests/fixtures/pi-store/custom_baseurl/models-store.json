@@ -1,0 +1,9 @@
+{
+  "openrouter": {
+    "models": [
+      {
+        "baseUrl": "https://openrouter.ai/api/v1"
+      }
+    ]
+  }
+}

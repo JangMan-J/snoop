@@ -1,0 +1,96 @@
+{
+  "id": "kimi",
+  "name": "Kimi / Moonshot Coding",
+  "version": "1.0",
+  "matching": {
+    "hosts": [
+      "api.kimi.com",
+      "api.kimi.ai",
+      "api.moonshot.ai",
+      "api.moonshot.cn"
+    ],
+    "ports": [
+      443,
+      80
+    ],
+    "url_patterns": [
+      "^/coding/v1/chat/completions",
+      "^/v1/chat/completions",
+      "^/coding/v1/",
+      "^/v1/"
+    ],
+    "model_patterns": [
+      "kimi",
+      "k3",
+      "moonshot"
+    ],
+    "header_signatures": [
+      {
+        "header": "authorization",
+        "match_type": "exists"
+      }
+    ]
+  },
+  "payload_aliases": {
+    "model": [
+      "/model"
+    ],
+    "max_tokens": [
+      "/max_tokens",
+      "/max_completion_tokens"
+    ],
+    "temperature": [
+      "/temperature"
+    ],
+    "top_p": [
+      "/top_p"
+    ],
+    "top_k": [
+      "/top_k"
+    ],
+    "system": [
+      "/messages"
+    ],
+    "messages": [
+      "/messages"
+    ],
+    "tools": [
+      "/tools"
+    ],
+    "tool_choice": [
+      "/tool_choice"
+    ],
+    "stream": [
+      "/stream"
+    ],
+    "reasoning_effort": [
+      "/reasoning_effort",
+      "/thinking",
+      "/reasoning"
+    ],
+    "response_format": [
+      "/response_format"
+    ]
+  },
+  "system_prompt": {
+    "shape": "system_role_message",
+    "json_pointer": "/messages",
+    "text_field": "content"
+  },
+  "tools": {
+    "array_pointer": "/tools",
+    "name_pointers": [
+      "/function/name",
+      "/name"
+    ]
+  },
+  "catalog": {
+    "path": "/v1/models",
+    "origin": "direct",
+    "listing_pointer": "/data",
+    "model_field": "id",
+    "auth_header": "authorization",
+    "auth_prefix": "Bearer ",
+    "auth_env": "KIMI_API_KEY"
+  }
+}

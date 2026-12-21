@@ -1,0 +1,9 @@
+[Unit]
+Description=snoop watch listening socket (127.0.0.1:9990)
+
+[Socket]
+ListenStream=127.0.0.1:9990
+NoDelay=true
+
+[Install]
+WantedBy=sockets.target

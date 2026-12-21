@@ -1,0 +1,73 @@
+{
+  "id": "google_cloudcode",
+  "name": "Google Cloud Code (Code Assist internal)",
+  "version": "1.0",
+  "store_apis": ["antigravity-api"],
+  "matching": {
+    "hosts": ["cloudcode-pa.googleapis.com", "daily-cloudcode-pa.googleapis.com", "daily-cloudcode-pa.sandbox.googleapis.com"],
+    "ports": [443, 80],
+    "url_patterns": ["^/v1internal"],
+    "model_patterns": ["gemini"],
+    "header_signatures": []
+  },
+  "payload_aliases": {
+    "model": ["/model"],
+    "max_tokens": ["/request/generationConfig/maxOutputTokens"],
+    "temperature": ["/request/generationConfig/temperature"],
+    "top_p": ["/request/generationConfig/topP"],
+    "top_k": ["/request/generationConfig/topK"],
+    "system": ["/request/systemInstruction"],
+    "messages": ["/request/contents"],
+    "tools": ["/request/tools"],
+    "tool_choice": ["/request/toolConfig/functionCallingConfig"],
+    "stream": ["/request/generationConfig/stream"],
+    "reasoning_effort": ["/request/generationConfig/thinkingConfig"],
+    "response_format": ["/request/generationConfig/responseMimeType"]
+  },
+  "system_prompt": {
+    "shape": "system_instruction_object",
+    "json_pointer": "/request/systemInstruction",
+    "text_field": "text"
+  },
+  "tools": {
+    "array_pointer": "/request/tools/0/functionDeclarations",
+    "name_pointers": ["/name"]
+  },
+  "tool_contract": {
+    "tools_pointer": "/request/tools",
+    "function_declarations_key": "functionDeclarations",
+    "tool_config_pointer": "/request/toolConfig",
+    "system_instruction_pointer": "/request/systemInstruction",
+    "contents_pointer": "/request/contents",
+    "content_parts_key": "parts",
+    "content_role_key": "role",
+    "candidates_pointers": ["/response/candidates", "/candidates"],
+    "candidate_parts_pointer": "/content/parts",
+    "finish_reason_key": "finishReason",
+    "usage_pointers": ["/response/usageMetadata", "/usageMetadata"],
+    "function_call_key": "functionCall",
+    "function_response_key": "functionResponse",
+    "text_key": "text",
+    "thought_flag_key": "thought",
+    "thought_signature_key": "thoughtSignature",
+    "call_id_key": "id",
+    "call_name_key": "name",
+    "call_args_key": "args",
+    "response_body_key": "response",
+    "response_parts_key": "parts",
+    "inline_data_key": "inlineData",
+    "mime_type_key": "mimeType",
+    "data_key": "data",
+    "envelope_pointers": {
+      "model": "/model",
+      "request_type": "/requestType",
+      "user_agent": "/userAgent",
+      "trajectory_id": "/request/labels/trajectory_id",
+      "cascade_id": "/request/labels/cascade_id",
+      "parent_cascade_id": "/request/labels/parent_cascade_id",
+      "root_cascade_id": "/request/labels/root_cascade_id",
+      "last_step_index": "/request/labels/last_step_index"
+    },
+    "lane_keys": ["model", "request_type", "trajectory_id"]
+  }
+}

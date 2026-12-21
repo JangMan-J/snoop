@@ -1,0 +1,143 @@
+{
+  "id": "google_gemini_v1",
+  "api": "gemini-generate-content",
+  "version": "v1.0",
+  "rules": [
+    {
+      "rule_id": "rule_transport_url",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/target_url",
+      "source_category": "category_a_config",
+      "source_ref": "transport.url",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_transport_path",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/path",
+      "source_category": "category_a_config",
+      "source_ref": "transport.path",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_model_id",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/model",
+      "source_category": "category_a_config",
+      "source_ref": "sampling.model",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_gemini_goog_api_client",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/x-goog-api-client",
+      "source_category": "category_b_gap",
+      "source_ref": "provider.google_gemini.headers.xGoogApiClient",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_gemini_thinking_config",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/thinkingConfig",
+      "source_category": "category_b_gap",
+      "source_ref": "provider.google_gemini.thinkingConfig",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_gemini_thinking_budget",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/thinkingConfig/thinkingBudget",
+      "source_category": "category_b_gap",
+      "source_ref": "provider.google_gemini.thinkingConfig.thinkingBudget",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_gemini_generation_config",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/generationConfig",
+      "source_category": "category_a_config",
+      "source_ref": "provider.google_gemini.generationConfig",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_gemini_max_output_tokens",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/generationConfig/maxOutputTokens",
+      "source_category": "category_a_config",
+      "source_ref": "provider.google_gemini.generationConfig.maxOutputTokens",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_gemini_temperature",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/generationConfig/temperature",
+      "source_category": "category_a_config",
+      "source_ref": "provider.google_gemini.generationConfig.temperature",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_gemini_top_p",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/generationConfig/topP",
+      "source_category": "category_a_config",
+      "source_ref": "provider.google_gemini.generationConfig.topP",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_gemini_top_k",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/generationConfig/topK",
+      "source_category": "category_a_config",
+      "source_ref": "provider.google_gemini.generationConfig.topK",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_gemini_goog_user_project",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/x-goog-user-project",
+      "source_category": "category_b_gap",
+      "source_ref": "provider.google_gemini.headers.xGoogUserProject",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_gemini_goog_api_key",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/x-goog-api-key",
+      "source_category": "category_a_config",
+      "source_ref": "auth.header.xGoogApiKey",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_gemini_system_instruction",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/systemInstruction",
+      "source_category": "category_a_config",
+      "source_ref": "system.systemInstruction",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_gemini_contents",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/contents",
+      "source_category": "category_a_config",
+      "source_ref": "messages.contents",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_gemini_tools",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/tools",
+      "source_category": "category_a_config",
+      "source_ref": "tools.schema",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_gemini_tool_config",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/toolConfig",
+      "source_category": "category_a_config",
+      "source_ref": "tools.choice",
+      "expected_treatment_value": null
+    }
+  ]
+}

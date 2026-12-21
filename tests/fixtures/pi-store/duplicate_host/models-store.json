@@ -1,0 +1,18 @@
+{
+  "aa-gw": {
+    "models": [
+      {
+        "baseUrl": "https://gw.example.net/v1",
+        "api": "openai-completions"
+      }
+    ]
+  },
+  "zz-gw": {
+    "models": [
+      {
+        "baseUrl": "https://gw.example.net/v1",
+        "api": "openai-completions"
+      }
+    ]
+  }
+}

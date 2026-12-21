@@ -1,0 +1,473 @@
+[
+  {
+    "provider": "amazon-bedrock",
+    "endpoints": [
+      {
+        "api": "bedrock-converse-stream",
+        "baseUrl": "https://bedrock-runtime.eu-central-1.amazonaws.com"
+      },
+      {
+        "api": "bedrock-converse-stream",
+        "baseUrl": "https://bedrock-runtime.us-east-1.amazonaws.com"
+      }
+    ]
+  },
+  {
+    "provider": "ant-ling",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://api.ant-ling.com/v1"
+      }
+    ]
+  },
+  {
+    "provider": "anthropic",
+    "endpoints": [
+      {
+        "api": "anthropic-messages",
+        "baseUrl": "https://api.anthropic.com"
+      }
+    ]
+  },
+  {
+    "provider": "azure",
+    "endpoints": [
+      {
+        "api": "azure-openai-responses",
+        "baseUrl": ""
+      },
+      {
+        "api": "openai-completions",
+        "baseUrl": ""
+      }
+    ]
+  },
+  {
+    "provider": "baseten",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://inference.baseten.co/v1"
+      }
+    ]
+  },
+  {
+    "provider": "cerebras",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://api.cerebras.ai/v1"
+      }
+    ]
+  },
+  {
+    "provider": "cloudflare-ai-gateway",
+    "endpoints": [
+      {
+        "api": "anthropic-messages",
+        "baseUrl": "https://gateway.ai.cloudflare.com/v1/{CLOUDFLARE_ACCOUNT_ID}/{CLOUDFLARE_GATEWAY_ID}/anthropic"
+      },
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://gateway.ai.cloudflare.com/v1/{CLOUDFLARE_ACCOUNT_ID}/{CLOUDFLARE_GATEWAY_ID}/compat"
+      },
+      {
+        "api": "openai-responses",
+        "baseUrl": "https://gateway.ai.cloudflare.com/v1/{CLOUDFLARE_ACCOUNT_ID}/{CLOUDFLARE_GATEWAY_ID}/openai"
+      }
+    ]
+  },
+  {
+    "provider": "cloudflare-workers-ai",
+    "endpoints": [
+      {
+        "api": "cloudflare-workers-ai-system-one",
+        "baseUrl": "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai"
+      },
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1"
+      }
+    ]
+  },
+  {
+    "provider": "deepseek",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://api.deepseek.com"
+      }
+    ]
+  },
+  {
+    "provider": "fireworks",
+    "endpoints": [
+      {
+        "api": "anthropic-messages",
+        "baseUrl": "https://api.fireworks.ai/inference"
+      },
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://api.fireworks.ai/inference/v1"
+      }
+    ]
+  },
+  {
+    "provider": "github-copilot",
+    "endpoints": [
+      {
+        "api": "anthropic-messages",
+        "baseUrl": "https://api.individual.githubcopilot.com"
+      },
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://api.individual.githubcopilot.com"
+      },
+      {
+        "api": "openai-responses",
+        "baseUrl": "https://api.individual.githubcopilot.com"
+      },
+      {
+        "api": "typesafe-system-one",
+        "baseUrl": "https://api.individual.githubcopilot.com"
+      }
+    ]
+  },
+  {
+    "provider": "google",
+    "endpoints": [
+      {
+        "api": "google-generative-ai",
+        "baseUrl": "https://generativelanguage.googleapis.com/v1beta"
+      }
+    ]
+  },
+  {
+    "provider": "google-vertex",
+    "endpoints": [
+      {
+        "api": "google-vertex",
+        "baseUrl": "https://{location}-aiplatform.googleapis.com"
+      }
+    ]
+  },
+  {
+    "provider": "groq",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://api.groq.com/openai/v1"
+      }
+    ]
+  },
+  {
+    "provider": "huggingface",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://router.huggingface.co/v1"
+      }
+    ]
+  },
+  {
+    "provider": "kimi-coding",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://api.kimi.com/coding/v1"
+      }
+    ]
+  },
+  {
+    "provider": "meta",
+    "endpoints": [
+      {
+        "api": "openai-responses",
+        "baseUrl": "https://api.meta.ai/v1"
+      }
+    ]
+  },
+  {
+    "provider": "minimax",
+    "endpoints": [
+      {
+        "api": "anthropic-messages",
+        "baseUrl": "https://api.minimax.io/anthropic"
+      }
+    ]
+  },
+  {
+    "provider": "minimax-cn",
+    "endpoints": [
+      {
+        "api": "anthropic-messages",
+        "baseUrl": "https://api.minimaxi.com/anthropic"
+      }
+    ]
+  },
+  {
+    "provider": "mistral",
+    "endpoints": [
+      {
+        "api": "mistral-conversations",
+        "baseUrl": "https://api.mistral.ai"
+      }
+    ]
+  },
+  {
+    "provider": "moonshotai",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://api.moonshot.ai/v1"
+      }
+    ]
+  },
+  {
+    "provider": "moonshotai-cn",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://api.moonshot.cn/v1"
+      }
+    ]
+  },
+  {
+    "provider": "nvidia",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://integrate.api.nvidia.com/v1"
+      }
+    ]
+  },
+  {
+    "provider": "openai",
+    "endpoints": [
+      {
+        "api": "openai-decisions",
+        "baseUrl": "https://api.openai.com/v1"
+      },
+      {
+        "api": "openai-responses",
+        "baseUrl": "https://api.openai.com/v1"
+      }
+    ]
+  },
+  {
+    "provider": "openai-codex",
+    "endpoints": [
+      {
+        "api": "openai-codex-responses",
+        "baseUrl": "https://chatgpt.com/backend-api"
+      }
+    ]
+  },
+  {
+    "provider": "opencode",
+    "endpoints": [
+      {
+        "api": "anthropic-messages",
+        "baseUrl": "https://opencode.ai/inference/anthropic"
+      },
+      {
+        "api": "google-generative-ai",
+        "baseUrl": "https://opencode.ai/inference/google/v1beta"
+      },
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://opencode.ai/inference/openai/v1"
+      },
+      {
+        "api": "openai-responses",
+        "baseUrl": "https://opencode.ai/inference/openai/v1"
+      },
+      {
+        "api": "typesafe-system-one",
+        "baseUrl": "https://opencode.ai/inference/systemone/v1"
+      }
+    ]
+  },
+  {
+    "provider": "opencode-go",
+    "endpoints": [
+      {
+        "api": "anthropic-messages",
+        "baseUrl": "https://opencode.ai/inference/go/anthropic"
+      },
+      {
+        "api": "google-generative-ai",
+        "baseUrl": "https://opencode.ai/inference/go/google/v1beta"
+      },
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://opencode.ai/inference/go/openai/v1"
+      },
+      {
+        "api": "openai-responses",
+        "baseUrl": "https://opencode.ai/inference/go/openai/v1"
+      }
+    ]
+  },
+  {
+    "provider": "openrouter",
+    "endpoints": [
+      {
+        "api": "anthropic-messages",
+        "baseUrl": "https://openrouter.ai/api"
+      },
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://openrouter.ai/api/v1"
+      },
+      {
+        "api": "openrouter-images",
+        "baseUrl": "https://openrouter.ai/api/v1"
+      },
+      {
+        "api": "typesafe-system-one",
+        "baseUrl": "https://openrouter.ai/api/v1"
+      }
+    ]
+  },
+  {
+    "provider": "qwen-token-plan",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1"
+      }
+    ]
+  },
+  {
+    "provider": "qwen-token-plan-cn",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1"
+      }
+    ]
+  },
+  {
+    "provider": "qwen-token-plan-individual",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1"
+      }
+    ]
+  },
+  {
+    "provider": "qwen-token-plan-individual-cn",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1"
+      }
+    ]
+  },
+  {
+    "provider": "radius",
+    "endpoints": [
+      {
+        "api": "pi-messages",
+        "baseUrl": "https://radius.pi.dev/v1"
+      }
+    ]
+  },
+  {
+    "provider": "together",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://api.together.ai/v1"
+      }
+    ]
+  },
+  {
+    "provider": "typesafe",
+    "endpoints": [
+      {
+        "api": "typesafe-system-one",
+        "baseUrl": "https://api.typesafe.ai/v1/"
+      }
+    ]
+  },
+  {
+    "provider": "vercel-ai-gateway",
+    "endpoints": [
+      {
+        "api": "anthropic-messages",
+        "baseUrl": "https://ai-gateway.vercel.sh"
+      },
+      {
+        "api": "typesafe-system-one",
+        "baseUrl": "https://ai-gateway.vercel.sh/typesafe/v1"
+      }
+    ]
+  },
+  {
+    "provider": "xai",
+    "endpoints": [
+      {
+        "api": "openai-responses",
+        "baseUrl": "https://api.x.ai/v1"
+      }
+    ]
+  },
+  {
+    "provider": "xiaomi",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://api.xiaomimimo.com/v1"
+      }
+    ]
+  },
+  {
+    "provider": "xiaomi-token-plan-ams",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://token-plan-ams.xiaomimimo.com/v1"
+      }
+    ]
+  },
+  {
+    "provider": "xiaomi-token-plan-cn",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://token-plan-cn.xiaomimimo.com/v1"
+      }
+    ]
+  },
+  {
+    "provider": "xiaomi-token-plan-sgp",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://token-plan-sgp.xiaomimimo.com/v1"
+      }
+    ]
+  },
+  {
+    "provider": "zai",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://api.z.ai/api/coding/paas/v4"
+      }
+    ]
+  },
+  {
+    "provider": "zai-coding-cn",
+    "endpoints": [
+      {
+        "api": "openai-completions",
+        "baseUrl": "https://open.bigmodel.cn/api/coding/paas/v4"
+      }
+    ]
+  }
+]

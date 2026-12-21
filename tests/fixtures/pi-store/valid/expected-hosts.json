@@ -1,0 +1,11 @@
+[
+  "127.0.0.1",
+  "[::1]",
+  "aiplatform.googleapis.com",
+  "api.anthropic.com",
+  "api.fireworks.ai",
+  "gw.example.com",
+  "localhost",
+  "model-host.example.net",
+  "regional.example.org"
+]

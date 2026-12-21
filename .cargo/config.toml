@@ -1,0 +1,18 @@
+# Tests and build scripts must not touch the developer's real ~/.snoop.
+# Several tests load or generate the MITM root CA, deploy snoop-hook.cjs and
+# sync provider JSONs into $HOME/.snoop. Pointing HOME at a directory inside
+# target/ keeps that state in the build tree: deterministic, disposable, and
+# invisible to git. force is required because HOME is already set.
+#
+# This applies to every cargo invocation in this directory, including
+# `cargo run`: whatever you run that way sees target/test-home as its home
+# directory. Use the installed binary to exercise the real ~/.snoop.
+[env]
+HOME = { value = "target/test-home", relative = true, force = true }
+# A developer dogfooding `snoop watch` exports SNOOP_WATCH_FILE (and a
+# NODE_OPTIONS hook preload) into every process. Left inherited, the watch
+# file puts in-process test daemons into watch mode (tunnel instead of MITM)
+# and the preload double-loads the installed hook in node test children.
+# Empty disables both: daemon_filter() and the hook treat "" as unset.
+SNOOP_WATCH_FILE = { value = "", force = true }
+NODE_OPTIONS = { value = "", force = true }

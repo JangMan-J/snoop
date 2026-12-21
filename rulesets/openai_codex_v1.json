@@ -1,0 +1,207 @@
+{
+  "id": "openai_codex_v1",
+  "api": "openai-responses",
+  "version": "v1.0",
+  "rules": [
+    {
+      "rule_id": "rule_transport_url",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/target_url",
+      "source_category": "category_a_config",
+      "source_ref": "transport.url",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_transport_path",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/path",
+      "source_category": "category_a_config",
+      "source_ref": "transport.path",
+      "expected_treatment_value": "/v1/chat/completions"
+    },
+    {
+      "rule_id": "rule_transport_accept_encoding",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/accept-encoding",
+      "source_category": "category_a_config",
+      "source_ref": "transport.headers.acceptEncoding",
+      "expected_treatment_value": "gzip, deflate, br"
+    },
+    {
+      "rule_id": "rule_user_agent",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/user-agent",
+      "source_category": "category_b_gap",
+      "source_ref": "sdk.fingerprint.userAgent",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_auth_authorization",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/authorization",
+      "source_category": "category_a_config",
+      "source_ref": "auth.header.authorization",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_openai_organization",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/openai-organization",
+      "source_category": "category_a_config",
+      "source_ref": "auth.header.openaiOrganization",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_openai_project",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/openai-project",
+      "source_category": "category_a_config",
+      "source_ref": "auth.header.openaiProject",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_openai_beta",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/openai-beta",
+      "source_category": "category_b_gap",
+      "source_ref": "provider.openai.beta.assistants",
+      "expected_treatment_value": "assistants=v2"
+    },
+    {
+      "rule_id": "rule_x_stainless_lang",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/x-stainless-lang",
+      "source_category": "category_b_gap",
+      "source_ref": "sdk.fingerprint.stainlessLang",
+      "expected_treatment_value": "python"
+    },
+    {
+      "rule_id": "rule_x_stainless_package_version",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/x-stainless-package-version",
+      "source_category": "category_b_gap",
+      "source_ref": "sdk.fingerprint.stainlessPackageVersion",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_codex_subagent",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/headers/x-openai-subagent",
+      "source_category": "category_b_gap",
+      "source_ref": "codex.harness.subagent",
+      "expected_treatment_value": "code-execution-worker"
+    },
+    {
+      "rule_id": "rule_model_id",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/model",
+      "source_category": "category_a_config",
+      "source_ref": "sampling.model",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_model_payload",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/model",
+      "source_category": "category_a_config",
+      "source_ref": "sampling.rawModel",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_max_completion_tokens",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/max_completion_tokens",
+      "source_category": "category_a_config",
+      "source_ref": "sampling.maxCompletionTokens",
+      "expected_treatment_value": 16384
+    },
+    {
+      "rule_id": "rule_max_tokens",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/max_tokens",
+      "source_category": "category_a_config",
+      "source_ref": "sampling.maxTokens",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_reasoning_effort",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/reasoning_effort",
+      "source_category": "category_b_gap",
+      "source_ref": "provider.openai.reasoningEffort",
+      "expected_treatment_value": "high"
+    },
+    {
+      "rule_id": "rule_temperature",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/temperature",
+      "source_category": "category_a_config",
+      "source_ref": "sampling.temperature",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_top_p",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/top_p",
+      "source_category": "category_a_config",
+      "source_ref": "sampling.topP",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_stream_flag",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/stream",
+      "source_category": "category_a_config",
+      "source_ref": "stream.enabled",
+      "expected_treatment_value": true
+    },
+    {
+      "rule_id": "rule_response_format",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/response_format",
+      "source_category": "category_b_gap",
+      "source_ref": "provider.openai.responseFormat",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_tools_schema",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/tools",
+      "source_category": "category_a_config",
+      "source_ref": "tools.schema",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_tools_elements",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/tools/*",
+      "source_category": "category_b_gap",
+      "source_ref": "tools.definitions",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_tool_choice",
+      "rule_version": "v1.0",
+      "target_pointer": "/request/raw_body_json/tool_choice",
+      "source_category": "category_a_config",
+      "source_ref": "tools.choice",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_sse_events_count",
+      "rule_version": "v1.0",
+      "target_pointer": "/response/sse_events_count",
+      "source_category": "category_b_gap",
+      "source_ref": "stream.sseEventsCount",
+      "expected_treatment_value": null
+    },
+    {
+      "rule_id": "rule_response_content_type",
+      "rule_version": "v1.0",
+      "target_pointer": "/response/headers/content-type",
+      "source_category": "category_a_config",
+      "source_ref": "stream.contentType",
+      "expected_treatment_value": "text/event-stream"
+    }
+  ]
+}

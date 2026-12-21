@@ -1,0 +1,81 @@
+{
+  "id": "mistral",
+  "name": "Mistral AI",
+  "version": "1.0",
+  "matching": {
+    "hosts": [
+      "api.mistral.ai"
+    ],
+    "ports": [
+      443,
+      80
+    ],
+    "url_patterns": [
+      "^/v1/chat/completions"
+    ],
+    "model_patterns": [
+      "mistral",
+      "codestral"
+    ],
+    "header_signatures": [
+      {
+        "header": "authorization",
+        "match_type": "exists"
+      }
+    ]
+  },
+  "payload_aliases": {
+    "model": [
+      "/model"
+    ],
+    "max_tokens": [
+      "/max_tokens"
+    ],
+    "temperature": [
+      "/temperature"
+    ],
+    "top_p": [
+      "/top_p"
+    ],
+    "top_k": [],
+    "system": [
+      "/messages"
+    ],
+    "messages": [
+      "/messages"
+    ],
+    "tools": [
+      "/tools"
+    ],
+    "tool_choice": [
+      "/tool_choice"
+    ],
+    "stream": [
+      "/stream"
+    ],
+    "reasoning_effort": [],
+    "response_format": [
+      "/response_format"
+    ]
+  },
+  "system_prompt": {
+    "shape": "system_role_message",
+    "json_pointer": "/messages",
+    "text_field": "content"
+  },
+  "tools": {
+    "array_pointer": "/tools",
+    "name_pointers": [
+      "/function/name"
+    ]
+  },
+  "catalog": {
+    "path": "/v1/models",
+    "origin": "direct",
+    "listing_pointer": "/data",
+    "model_field": "id",
+    "auth_header": "authorization",
+    "auth_prefix": "Bearer ",
+    "auth_env": "MISTRAL_API_KEY"
+  }
+}

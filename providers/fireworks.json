@@ -1,0 +1,93 @@
+{
+  "id": "fireworks",
+  "name": "Fireworks AI",
+  "version": "1.0",
+  "matching": {
+    "hosts": [
+      "api.fireworks.ai"
+    ],
+    "ports": [
+      443,
+      80
+    ],
+    "url_patterns": [
+      "^/inference/v1/chat/completions",
+      "^/inference/v1/completions",
+      "^/inference/v1/responses",
+      "^/inference/v1/messages"
+    ],
+    "model_patterns": [
+      "accounts/"
+    ],
+    "header_signatures": [
+      {
+        "header": "authorization",
+        "match_type": "exists"
+      }
+    ]
+  },
+  "payload_aliases": {
+    "model": [
+      "/model"
+    ],
+    "max_tokens": [
+      "/max_tokens",
+      "/max_output_tokens"
+    ],
+    "temperature": [
+      "/temperature"
+    ],
+    "top_p": [
+      "/top_p"
+    ],
+    "top_k": [
+      "/top_k"
+    ],
+    "system": [
+      "/messages",
+      "/instructions"
+    ],
+    "messages": [
+      "/messages",
+      "/input"
+    ],
+    "tools": [
+      "/tools"
+    ],
+    "tool_choice": [
+      "/tool_choice"
+    ],
+    "stream": [
+      "/stream"
+    ],
+    "reasoning_effort": [
+      "/reasoning_effort",
+      "/reasoning/effort"
+    ],
+    "response_format": [
+      "/response_format",
+      "/text/format"
+    ]
+  },
+  "system_prompt": {
+    "shape": "system_role_message",
+    "json_pointer": "/messages",
+    "text_field": "content"
+  },
+  "tools": {
+    "array_pointer": "/tools",
+    "name_pointers": [
+      "/function/name",
+      "/name"
+    ]
+  },
+  "catalog": {
+    "path": "/inference/v1/models",
+    "origin": "direct",
+    "listing_pointer": "/data",
+    "model_field": "id",
+    "auth_header": "authorization",
+    "auth_prefix": "Bearer ",
+    "auth_env": "FIREWORKS_API_KEY"
+  }
+}

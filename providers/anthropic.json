@@ -1,0 +1,100 @@
+{
+  "id": "anthropic",
+  "name": "Anthropic Claude",
+  "version": "1.0",
+  "store_apis": ["anthropic-messages"],
+  "matching": {
+    "hosts": [
+      "api.anthropic.com"
+    ],
+    "ports": [
+      443,
+      80
+    ],
+    "url_patterns": [
+      "^/v1/messages"
+    ],
+    "model_patterns": [
+      "claude"
+    ],
+    "header_signatures": [
+      {
+        "header": "anthropic-version",
+        "match_type": "exists"
+      },
+      {
+        "header": "anthropic-beta",
+        "match_type": "exists"
+      },
+      {
+        "header": "x-api-key",
+        "match_type": "exists"
+      },
+      {
+        "header": "user-agent",
+        "match_type": "regex",
+        "pattern": "(?i)claude-cli|claude-code|anthropic|pi"
+      }
+    ]
+  },
+  "payload_aliases": {
+    "model": [
+      "/model"
+    ],
+    "max_tokens": [
+      "/max_tokens"
+    ],
+    "temperature": [
+      "/temperature"
+    ],
+    "top_p": [
+      "/top_p"
+    ],
+    "top_k": [
+      "/top_k"
+    ],
+    "system": [
+      "/system"
+    ],
+    "messages": [
+      "/messages"
+    ],
+    "tools": [
+      "/tools"
+    ],
+    "tool_choice": [
+      "/tool_choice"
+    ],
+    "stream": [
+      "/stream"
+    ],
+    "reasoning_effort": [
+      "/thinking"
+    ],
+    "response_format": [
+      "/response_format"
+    ]
+  },
+  "system_prompt": {
+    "shape": "array_of_blocks",
+    "json_pointer": "/system",
+    "text_field": "text"
+  },
+  "tools": {
+    "array_pointer": "/tools",
+    "name_pointers": [
+      "/name"
+    ]
+  },
+  "catalog": {
+    "path": "/v1/models",
+    "origin": "direct",
+    "listing_pointer": "/data",
+    "model_field": "id",
+    "auth_header": "x-api-key",
+    "auth_env": "ANTHROPIC_API_KEY",
+    "extra_headers": {
+      "anthropic-version": "2023-06-01"
+    }
+  }
+}

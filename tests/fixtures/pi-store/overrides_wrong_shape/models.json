@@ -1,0 +1,7 @@
+{
+  "providers": [
+    {
+      "baseUrl": "https://x.example.com"
+    }
+  ]
+}

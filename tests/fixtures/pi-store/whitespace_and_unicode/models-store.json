@@ -1,0 +1,50 @@
+{
+  "padded": {
+    "models": [
+      {
+        "baseUrl": "  \thttps://padded.example.com/v1\r\n"
+      }
+    ]
+  },
+  "bom": {
+    "models": [
+      {
+        "baseUrl": "https://bom.example.com\ufeff"
+      },
+      {
+        "baseUrl": "\ufeffhttps://bom2.example.com"
+      }
+    ]
+  },
+  "nel": {
+    "models": [
+      {
+        "baseUrl": "\u0085https://nel.example.com"
+      }
+    ]
+  },
+  "kelvin": {
+    "models": [
+      {
+        "baseUrl": "https://\u212aelvin.example.com"
+      }
+    ]
+  },
+  "idn": {
+    "models": [
+      {
+        "baseUrl": "https://b\u00fccher.example.com"
+      }
+    ]
+  },
+  "\t ": {
+    "baseUrl": "https://blank-id.example.com"
+  },
+  "ok": {
+    "models": [
+      {
+        "baseUrl": "HTTPS://OK.Example.COM:443/v1"
+      }
+    ]
+  }
+}

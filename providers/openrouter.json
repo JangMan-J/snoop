@@ -1,0 +1,92 @@
+{
+  "id": "openrouter",
+  "name": "OpenRouter Aggregator",
+  "version": "1.0",
+  "matching": {
+    "hosts": [
+      "openrouter.ai"
+    ],
+    "ports": [
+      443,
+      80
+    ],
+    "url_patterns": [
+      "^/api/v1/chat/completions"
+    ],
+    "model_patterns": [
+      "/"
+    ],
+    "header_signatures": [
+      {
+        "header": "http-referer",
+        "match_type": "exists"
+      },
+      {
+        "header": "x-title",
+        "match_type": "exists"
+      },
+      {
+        "header": "authorization",
+        "match_type": "exists"
+      }
+    ]
+  },
+  "payload_aliases": {
+    "model": [
+      "/model"
+    ],
+    "max_tokens": [
+      "/max_tokens"
+    ],
+    "temperature": [
+      "/temperature"
+    ],
+    "top_p": [
+      "/top_p"
+    ],
+    "top_k": [
+      "/top_k"
+    ],
+    "system": [
+      "/messages"
+    ],
+    "messages": [
+      "/messages"
+    ],
+    "tools": [
+      "/tools"
+    ],
+    "tool_choice": [
+      "/tool_choice"
+    ],
+    "stream": [
+      "/stream"
+    ],
+    "reasoning_effort": [
+      "/reasoning"
+    ],
+    "response_format": [
+      "/response_format"
+    ]
+  },
+  "system_prompt": {
+    "shape": "system_role_message",
+    "json_pointer": "/messages",
+    "text_field": "content"
+  },
+  "tools": {
+    "array_pointer": "/tools",
+    "name_pointers": [
+      "/function/name"
+    ]
+  },
+  "catalog": {
+    "path": "/api/v1/models",
+    "origin": "gateway",
+    "listing_pointer": "/data",
+    "model_field": "id",
+    "auth_header": "authorization",
+    "auth_prefix": "Bearer ",
+    "auth_env": "OPENROUTER_API_KEY"
+  }
+}

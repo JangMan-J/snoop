@@ -1,0 +1,7 @@
+{
+  "providers": {
+    "only-in-overrides": {
+      "baseUrl": "https://overrides.example.com/v1"
+    }
+  }
+}
