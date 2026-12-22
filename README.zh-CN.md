@@ -101,6 +101,12 @@ jq -c 'select(.stream) | [.sequence, .stream, .wire.digest.len]' \
 
 子进程退出时，采集命令会关闭自己启动的代理。如果已有代理在运行，只有其采集配置与请求一致时才会复用；不一致则不会启动子进程。可将 `SNOOP_PORT` 设为未使用的端口来启动独立代理。这不会停止后台采集，也不会更改 Envoy 路由。
 
+### 确认后台采集是否生效
+
+`snoop watch` 显示计时器和当前录制状态。按 `Enter` 应用选择，或按 `r` 应用选择并重置计时器。默认时长为 24 小时；使用 `snoop watch --hours 0` 可让新的录制窗口不受时长限制。
+
+录制服务在运行，不代表客户端流量已经经过它。用客户端发起一次请求，然后查看对应服务旁边是否出现 `recorded` 时间，也可以运行 `snoop watch status`。Snoop 只检查当前窗口内已保存的目标主机请求，不会发送探测请求。即使上游返回错误，记录仍能证明采集生效，但不能证明推理成功。
+
 ### 找不到网络请求时
 
 通过代理采集时，先确认客户端会读取 `HTTPS_PROXY` 或 `WSS_PROXY`，或者已通过 `NODE_OPTIONS` 加载 Node.js 钩子。重试前用 `snoop status` 查看路由。如果已启用 Envoy，记录可能在 `watch/443/` 下。流量经过 Envoy 并不代表已经开始记录，还需用 `snoop watch` 选择要采集的模型服务。
@@ -134,7 +140,7 @@ MODES
   Record in the background:
     snoop watch                         Pick providers to record.
     snoop watch off                     Stop background recording.
-    snoop watch status                  Show active providers and capture paths.
+    snoop watch status                  Show the timer, recent recordings, and capture paths.
   Watch uses the :9990 local proxy when Envoy is off.
 
   Optional machine-wide routing:

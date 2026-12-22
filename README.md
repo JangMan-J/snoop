@@ -107,6 +107,12 @@ Capture stops the proxy it started when the child exits. If a proxy is already r
 
 Snoop probes the local DNS responder before switching and checks the system resolver afterward. Its HTTPS canary is answered by Envoy itself, so a passing check does not verify that Envoy can reach the provider or that your client can complete inference.
 
+### Check that background recording works
+
+`snoop watch` shows the timer and saved recording status. Press `Enter` to apply your selection, or `r` to apply it and restart the timer. The default is 24 hours; use `snoop watch --hours 0` for a new window without a time limit.
+
+A running recorder is not proof that the client uses it. Make a request in your client and look for a `recorded` timestamp next to its provider, or run `snoop watch status`. Snoop looks for saved exchanges to the watched hosts in the current window and does not send a test request. A saved exchange can include an upstream error; it confirms recording, not successful inference.
+
 ### When network traffic is missing
 
 For proxy capture the client needs to honor `HTTPS_PROXY` or `WSS_PROXY`, or load the Node.js hook via `NODE_OPTIONS`. Check `snoop status` before retrying. If Envoy is active, the provider’s traffic may be under `watch/443/` instead. Routing and logging are separate: select providers with `snoop watch`.
@@ -136,7 +142,7 @@ MODES
   Record in the background:
     snoop watch                         Pick providers to record.
     snoop watch off                     Stop background recording.
-    snoop watch status                  Show active providers and capture paths.
+    snoop watch status                  Show the timer, recent recordings, and capture paths.
   Watch uses the :9990 local proxy when Envoy is off.
 
   Optional machine-wide routing:

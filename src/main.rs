@@ -756,14 +756,80 @@ fn watch_summary(state: &snoop::watch::WatchState) -> String {
     out
 }
 
+struct WatchRuntime {
+    service: bool,
+    socket: bool,
+    envoy_up: bool,
+    ext_proc_socket: PathBuf,
+}
+
+impl WatchRuntime {
+    fn read(cfg: &snoop::envoy_sni_host::EnvoyHostConfig) -> Self {
+        let home = dirs::home_dir().unwrap_or_default();
+        Self {
+            service: snoop::watch::service_active(),
+            socket: snoop::watch::socket_active(),
+            envoy_up: snoop::envoy_sni::envoy_admin_reachable(&cfg.admin_addr),
+            ext_proc_socket: cfg.resolved_ext_proc_socket(&home),
+        }
+    }
+
+    fn feedback(
+        &self,
+        state: &snoop::watch::WatchState,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> snoop::watch::RecordingFeedback {
+        use snoop::watch::RecordingRoute::*;
+        let route = if state.is_expired(now) {
+            TimerExpired
+        } else if !state.is_active(now) {
+            Off
+        } else if state.uses_envoy_sni() {
+            if !self.envoy_up {
+                EnvoyUnavailable
+            } else if !self.service || !self.ext_proc_socket.exists() {
+                EnvoyRecorderUnavailable
+            } else {
+                EnvoyRecorderAvailable
+            }
+        } else if self.socket {
+            ProxyListening
+        } else if self.service {
+            ProxyServiceRunning
+        } else {
+            ProxyUnavailable
+        };
+        snoop::watch::RecordingFeedback::read(state, &watch_capture_dir(state), now, route)
+    }
+}
+
+fn print_watch_feedback(
+    state: &snoop::watch::WatchState,
+    feedback: &snoop::watch::RecordingFeedback,
+) {
+    println!("recorder {}", feedback.route.description());
+    if !state.is_active(chrono::Utc::now()) {
+        return;
+    }
+    for endpoint in &state.endpoints {
+        let result = feedback.provider_status(&endpoint.provider);
+        if let Some(exchange) = feedback.last_exchanges.get(&endpoint.provider) {
+            println!("  {:<16} {result} ({})", endpoint.provider, exchange.host);
+        } else {
+            println!("  {:<16} {result}", endpoint.provider);
+        }
+    }
+    println!("  To verify: make a request in your client, then check `snoop live`.");
+}
+
 fn print_watch_status(state: &snoop::watch::WatchState, json: bool) -> Result<()> {
     use snoop::{envoy_sni, watch};
     let now = chrono::Utc::now();
-    let service = watch::service_active();
     let env = watch::env_exported();
     let envoy_cfg = snoop::envoy_sni_host::EnvoyHostConfig::load_default();
-    let home = dirs::home_dir().unwrap_or_default();
-    let envoy_up = envoy_sni::envoy_admin_reachable(&envoy_cfg.admin_addr);
+    let runtime = WatchRuntime::read(&envoy_cfg);
+    let feedback = runtime.feedback(state, now);
+    let envoy_up = runtime.envoy_up;
     let envoy_mode = state.uses_envoy_sni();
     let effective_port = if envoy_mode {
         envoy_sni::LOGICAL_HTTPS_PORT
@@ -791,21 +857,23 @@ fn print_watch_status(state: &snoop::watch::WatchState, json: bool) -> Result<()
             "envoy_runtime_keys": runtime_keys,
             "state": state,
             "state_file": watch::state_path(),
-            "service_active": service,
-            "socket_active": watch::socket_active(),
+            "service_active": runtime.service,
+            "socket_active": runtime.socket,
             "env_exported": env,
+            "recording": feedback,
             "captures": captures,
         });
         println!("{}", serde_json::to_string_pretty(&v)?);
         return Ok(());
     }
     print!("{}", watch_summary(state));
+    print_watch_feedback(state, &feedback);
     print!(
         "{}",
         snoop::capture_help::render_capture_status(&dir, recorded, &infos)
     );
     if envoy_mode {
-        let ext_sock = envoy_cfg.resolved_ext_proc_socket(&home);
+        let ext_sock = &runtime.ext_proc_socket;
         println!(
             "path     envoy (side path via `snoop envoy on`; admin {} {}, ext_proc {})",
             envoy_cfg.admin_addr,
@@ -822,7 +890,7 @@ fn print_watch_status(state: &snoop::watch::WatchState, json: bool) -> Result<()
             .map(|e| e.provider.as_str())
             .collect();
         println!(
-            "logging  {}",
+            "selected {}",
             if watched.is_empty() {
                 "none — run `snoop watch on <provider>` or `snoop watch` to log".to_string()
             } else {
@@ -835,7 +903,7 @@ fn print_watch_status(state: &snoop::watch::WatchState, json: bool) -> Result<()
     println!(
         "socket   127.0.0.1:{} {} ({})",
         state.port,
-        if watch::socket_active() {
+        if runtime.socket {
             "listening"
         } else {
             "closed"
@@ -844,17 +912,17 @@ fn print_watch_status(state: &snoop::watch::WatchState, json: bool) -> Result<()
     );
     println!(
         "daemon   {} ({})",
-        if service { "running" } else { "idle" },
+        if runtime.service { "running" } else { "idle" },
         watch::UNIT_NAME
     );
     println!(
         "env      {}",
         if env {
-            "exported to fish and systemd user units"
+            "watch settings present in the systemd user environment"
         } else if envoy_mode {
             "no proxy env needed (Split-DNS :443)"
         } else {
-            "not exported"
+            "watch settings not detected in the systemd user environment"
         }
     );
     Ok(())
@@ -930,6 +998,8 @@ fn commit_watch(state: &mut snoop::watch::WatchState) -> Result<()> {
         snoop::capture_help::capture_notice(&watch_capture_dir(state), effective_port)
     );
     print!("{}", watch_summary(state));
+    let feedback = WatchRuntime::read(&cfg).feedback(state, chrono::Utc::now());
+    print_watch_feedback(state, &feedback);
     Ok(())
 }
 
@@ -1031,52 +1101,32 @@ async fn handle_watch(
         }
     }
     let mut picker = snoop::watch_picker::Picker::new(rows, &state.providers());
-    let dir = watch_capture_dir(&state);
-    let envoy_on = snoop::envoy_sni_host::split_dns_attached();
-    let effective_port = if envoy_on {
-        snoop::envoy_sni::LOGICAL_HTTPS_PORT
-    } else {
-        state.port
-    };
-    let header = format!(
-        "path:   {} (:{})   window: {} (new: {})\n\
-         hint:   run `snoop watch status` for per-endpoint shapes and manifests",
-        if envoy_on { "envoy" } else { "proxy" },
-        effective_port,
-        state.describe_window(now),
-        if state.hours == 0 {
-            "until disabled".to_string()
-        } else {
-            format!("{}h", state.hours)
-        }
-    );
-    let footer = snoop::capture_help::picker_footer(&dir, effective_port);
-    use snoop::watch_picker::Outcome;
-    let watched_fallback = state.endpoints.clone();
-    let outcome = snoop::watch_picker::run_with_refresh(&mut picker, &header, &footer, |p| {
-        let (count, _) = snoop::envoy_sni_host::refresh_endpoints()?;
-        let store = snoop::pi_store::PiStore::load_default();
-        let registry = snoop::provider_matcher::ProviderRegistry::load_manifests_default();
-        let mut refreshed = if watch::pi_available() {
-            watch::candidates(&registry, &store, watch::pi_auth_check)
-        } else {
-            watch::candidates(&registry, &store, |_| None)
-        };
-        for e in &watched_fallback {
-            if !refreshed.iter().any(|r| r.provider == e.provider) {
-                refreshed.push(watch::Candidate {
-                    provider: e.provider.clone(),
-                    name: None,
-                    hosts: e.hosts.clone(),
-                    auth: "signed-out".into(),
-                });
-            }
-        }
-        p.set_rows(refreshed);
-        Ok(format!("refreshed {count} providers"))
+    use snoop::watch_picker::{Outcome, PickerStatus};
+    let cfg = snoop::envoy_sni_host::EnvoyHostConfig::load_default();
+    let outcome = snoop::watch_picker::run(&mut picker, || {
+        let saved = watch::load(&path)?;
+        let now = chrono::Utc::now();
+        let feedback = WatchRuntime::read(&cfg).feedback(&saved, now);
+        Ok(PickerStatus::new(
+            &saved,
+            hours.unwrap_or(saved.hours),
+            now,
+            feedback,
+        ))
     })?;
+    let now = chrono::Utc::now();
+    // The recorder can publish its log directory while the picker is open.
+    if !matches!(outcome, Outcome::Quit | Outcome::Continue) {
+        state = watch::load(&path)?;
+        if let Some(h) = hours {
+            state.hours = h;
+        }
+        if let Some(p) = port {
+            state.port = p;
+        }
+    }
     match outcome {
-        Outcome::Quit | Outcome::Continue | Outcome::Refresh => {
+        Outcome::Quit | Outcome::Continue => {
             println!("no changes");
             Ok(())
         }

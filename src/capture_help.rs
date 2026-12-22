@@ -34,7 +34,7 @@ pub const LAYOUT_RULES: &str = r#"MODES
   Record in the background:
     snoop watch                         Pick providers to record.
     snoop watch off                     Stop background recording.
-    snoop watch status                  Show active providers and capture paths.
+    snoop watch status                  Show the timer, recent recordings, and capture paths.
   Watch uses the :9990 local proxy when Envoy is off.
 
   Optional machine-wide routing:
@@ -355,17 +355,6 @@ pub fn capture_status_json(
     })
 }
 
-pub fn picker_header(window_line: &str, dir: &str, infos: &[EndpointCaptureInfo]) -> String {
-    format!("{window_line}\n{}", render_capture_status(dir, true, infos))
-}
-
-pub fn picker_footer(dir: &str, port: u16) -> String {
-    format!(
-        "captures {dir}  {}  filter {HOST_FILTER} (one JSON object per line)",
-        capture_jsonl_glob(dir, port)
-    )
-}
-
 /// Registry + store in, per-endpoint capture lines out. `store` is whatever
 /// the caller loaded (`PiStore::from_sources` in tests).
 pub fn describe_endpoints(
@@ -475,10 +464,6 @@ mod tests {
         assert!(text.contains(&info.glob));
         assert!(text.contains("google_cloudcode"));
         assert!(text.contains("request.target_host"));
-        let header = picker_header("window: active", dir, &infos);
-        let footer = picker_footer(dir, 9990);
-        assert!(header.contains(dir) && header.contains("google_cloudcode"));
-        assert!(footer.contains(&info.glob));
 
         let json = capture_status_json(dir, 9990, false, &infos);
         assert_eq!(json["dir"], dir);

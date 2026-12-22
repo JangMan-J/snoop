@@ -6,14 +6,12 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::collections::BTreeSet;
 
-use crate::watch::Candidate;
+use crate::watch::{Candidate, RecordingFeedback, WatchState};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
     /// Keep running.
     Continue,
-    /// Refresh the provider endpoint catalog and keep running.
-    Refresh,
     /// Write the selection (empty selection = disable all) and exit.
     Apply,
     /// Restart the countdown now (selection is applied too).
@@ -28,8 +26,6 @@ pub struct Picker {
     pub rows: Vec<Candidate>,
     pub cursor: usize,
     pub selected: BTreeSet<String>,
-    initial: BTreeSet<String>,
-    pub status_note: Option<String>,
 }
 
 impl Picker {
@@ -42,30 +38,14 @@ impl Picker {
         Self {
             rows,
             cursor: 0,
-            initial: selected.clone(),
             selected,
-            status_note: None,
         }
-    }
-
-    pub fn set_rows(&mut self, rows: Vec<Candidate>) {
-        self.rows = rows;
-        if self.rows.is_empty() {
-            self.cursor = 0;
-        } else if self.cursor >= self.rows.len() {
-            self.cursor = self.rows.len() - 1;
-        }
-    }
-
-    pub fn dirty(&self) -> bool {
-        self.selected != self.initial
     }
 
     pub fn handle(&mut self, key: KeyEvent) -> Outcome {
         if key.modifiers.contains(KeyModifiers::CONTROL) && key.code == KeyCode::Char('c') {
             return Outcome::Quit;
         }
-        self.status_note = None;
         let n = self.rows.len();
         match key.code {
             KeyCode::Up | KeyCode::Char('k') => {
@@ -109,7 +89,6 @@ impl Picker {
                     self.selected = self.rows.iter().map(|r| r.provider.clone()).collect();
                 }
             }
-            KeyCode::Char('R') => return Outcome::Refresh,
             KeyCode::Enter => return Outcome::Apply,
             KeyCode::Char('r') => return Outcome::ResetTimer,
             KeyCode::Char('X') => return Outcome::DisableAll,
@@ -132,20 +111,42 @@ impl Picker {
     }
 }
 
-/// Draw and drive the picker until an outcome other than `Continue` or `Refresh`.
-pub fn run(picker: &mut Picker, header: &str, footer: &str) -> anyhow::Result<Outcome> {
-    run_with_refresh(picker, header, footer, |_| Ok(String::new()))
+pub struct PickerStatus {
+    timer: String,
+    saved: BTreeSet<String>,
+    active: bool,
+    feedback: RecordingFeedback,
 }
 
-pub fn run_with_refresh<F>(
+impl PickerStatus {
+    pub fn new(
+        state: &WatchState,
+        hours: u64,
+        now: chrono::DateTime<chrono::Utc>,
+        feedback: RecordingFeedback,
+    ) -> Self {
+        let next_window = if hours == 0 {
+            "no limit".into()
+        } else {
+            format!("{hours}h")
+        };
+        Self {
+            timer: format!(
+                "Timer: {} (new window: {next_window})",
+                state.describe_window(now)
+            ),
+            saved: state.providers(),
+            active: state.is_active(now),
+            feedback,
+        }
+    }
+}
+
+/// Draw the pending selection alongside the periodically refreshed saved state.
+pub fn run(
     picker: &mut Picker,
-    header: &str,
-    footer: &str,
-    mut on_refresh: F,
-) -> anyhow::Result<Outcome>
-where
-    F: FnMut(&mut Picker) -> anyhow::Result<String>,
-{
+    mut read_status: impl FnMut() -> anyhow::Result<PickerStatus>,
+) -> anyhow::Result<Outcome> {
     use crossterm::{
         cursor,
         event::{self, Event},
@@ -154,6 +155,11 @@ where
         terminal::{self, ClearType, EnterAlternateScreen, LeaveAlternateScreen},
     };
     use std::io::Write;
+    use std::time::{Duration, Instant};
+
+    let tick = Duration::from_secs(3);
+    let mut status = read_status()?;
+    let mut next_check = Instant::now() + tick;
 
     struct Guard;
     impl Drop for Guard {
@@ -170,6 +176,10 @@ where
 
     let mut scroll_top = 0usize;
     loop {
+        if Instant::now() >= next_check {
+            status = read_status()?;
+            next_check = Instant::now() + tick;
+        }
         let (cols, rows_avail) = terminal::size().unwrap_or((120, 40));
         let max_cols = cols as usize;
         let max_rows = rows_avail as usize;
@@ -184,7 +194,11 @@ where
             if *line >= max_rows {
                 return Ok(());
             }
-            let clipped: String = text.chars().take(max_cols).collect();
+            let clipped: String = text
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(max_cols)
+                .collect();
             queue!(out, cursor::MoveTo(0, *line as u16))?;
             if bold {
                 queue!(out, SetAttribute(Attribute::Bold))?;
@@ -198,42 +212,36 @@ where
             Ok(())
         };
 
-        let footer_lines: Vec<&str> = footer.lines().collect();
-        let dirty = if picker.dirty() {
-            "  (unsaved changes)"
+        let title = if picker.selected != status.saved {
+            "snoop watch  (unsaved changes)"
         } else {
-            ""
+            "snoop watch"
         };
-        let note = picker
-            .status_note
-            .as_deref()
-            .map(|n| format!("  [{n}]"))
-            .unwrap_or_default();
-        let keybar = format!(
-            "space toggle  a all/none  enter apply  r reset timer  R refresh  X disable all  q quit{dirty}{note}"
-        );
-        // Reserve: blank + scroll indicator (when needed) + footer lines + keybar.
-        let header_lines: Vec<&str> = header.lines().collect();
-        let bottom_base = footer_lines.len() + 2; // blank + footer + keybar
-
+        put_row(&mut out, &mut line, title, true)?;
+        put_row(&mut out, &mut line, &status.timer, false)?;
         put_row(
             &mut out,
             &mut line,
-            "snoop watch: providers snoop knows",
-            true,
+            &format!("Saved: {}", status.feedback.route.description()),
+            false,
         )?;
-        // Keep header concise on tight terminals so list rows never vanish.
-        let header_budget = max_rows
-            .saturating_sub(bottom_base + 7)
-            .min(header_lines.len());
-        for hline in header_lines.iter().take(header_budget) {
-            put_row(&mut out, &mut line, hline, false)?;
+        if max_rows >= 12 {
+            if status.active {
+                put_row(
+                    &mut out,
+                    &mut line,
+                    "To verify: make a request in your client; saved exchanges appear here.",
+                    false,
+                )?;
+            }
+            put_row(&mut out, &mut line, "", false)?;
         }
-        put_row(&mut out, &mut line, "", false)?;
 
+        // Reserve two lines for keys even when the terminal is short.
+        let bottom_base = if max_rows >= 12 { 3 } else { 2 };
         let avail_before_scroll = max_rows.saturating_sub(line + bottom_base).max(1);
-        let needs_scroll = picker.rows.len() > avail_before_scroll;
-        let list_rows_avail = if needs_scroll {
+        let show_scroll_hint = avail_before_scroll > 1 && picker.rows.len() > avail_before_scroll;
+        let list_rows_avail = if show_scroll_hint {
             avail_before_scroll.saturating_sub(1).max(1)
         } else {
             avail_before_scroll
@@ -259,21 +267,25 @@ where
             let end = (scroll_top + list_rows_avail).min(picker.rows.len());
             for (i, row) in picker.rows[scroll_top..end].iter().enumerate() {
                 let idx = scroll_top + i;
-                let mark = if picker.selected.contains(&row.provider) {
-                    "[x]"
-                } else {
-                    "[ ]"
-                };
+                let selected = picker.selected.contains(&row.provider);
+                let saved = status.saved.contains(&row.provider);
+                let mark = if selected { "[x]" } else { "[ ]" };
                 let pointer = if idx == picker.cursor { ">" } else { " " };
+                let activity = match (saved, selected) {
+                    (true, true) => status.feedback.provider_status(&row.provider),
+                    (true, false) => "pending stop".to_string(),
+                    (false, true) => "pending start".to_string(),
+                    (false, false) => row.auth.clone(),
+                };
                 let text = format!(
-                    "{pointer} {mark} {:<16} {:<10} {}",
+                    "{pointer} {mark} {:<23} {:<24} {}",
                     row.provider,
-                    row.auth,
+                    activity,
                     row.hosts.join(", ")
                 );
                 put_row(&mut out, &mut line, &text, idx == picker.cursor)?;
             }
-            if needs_scroll {
+            if show_scroll_hint {
                 let up = if scroll_top > 0 { "↑ " } else { "" };
                 let down = if end < picker.rows.len() { " ↓" } else { "" };
                 put_row(
@@ -289,28 +301,32 @@ where
                 )?;
             }
         }
-        put_row(&mut out, &mut line, "", false)?;
-        for fline in &footer_lines {
-            put_row(&mut out, &mut line, fline, false)?;
+        if max_rows >= 12 {
+            put_row(&mut out, &mut line, "", false)?;
         }
-        put_row(&mut out, &mut line, &keybar, false)?;
+        put_row(
+            &mut out,
+            &mut line,
+            "Space toggle  a all/none  X stop all  q quit",
+            false,
+        )?;
+        put_row(
+            &mut out,
+            &mut line,
+            "Enter apply  r apply + reset timer",
+            false,
+        )?;
         out.flush()?;
 
+        if !event::poll(next_check.saturating_duration_since(Instant::now()))? {
+            continue;
+        }
         if let Event::Key(key) = event::read()? {
             if key.kind != crossterm::event::KeyEventKind::Press {
                 continue;
             }
             match picker.handle(key) {
                 Outcome::Continue => {}
-                Outcome::Refresh => {
-                    picker.status_note = Some("refreshing catalog...".to_string());
-                    let msg = match on_refresh(picker) {
-                        Ok(m) if !m.is_empty() => m,
-                        Ok(_) => "catalog unchanged".to_string(),
-                        Err(e) => format!("refresh failed: {e}"),
-                    };
-                    picker.status_note = Some(msg);
-                }
                 other => return Ok(other),
             }
         }
@@ -338,23 +354,24 @@ mod tests {
     fn starts_from_the_watched_set_and_toggles() {
         let watched: BTreeSet<String> = ["b".to_string()].into();
         let mut p = Picker::new(vec![cand("a"), cand("b"), cand("c")], &watched);
-        assert!(!p.dirty());
+        assert_eq!(p.selected, watched);
         assert_eq!(p.handle(key(KeyCode::Char(' '))), Outcome::Continue);
         assert!(p.selected.contains("a"));
         p.handle(key(KeyCode::Down));
         p.handle(key(KeyCode::Char(' ')));
         assert!(!p.selected.contains("b"));
-        assert!(p.dirty());
+        assert_ne!(p.selected, watched);
         let eps: Vec<_> = p.endpoints().into_iter().map(|e| e.provider).collect();
         assert_eq!(eps, ["a"]);
     }
 
     #[test]
-    fn refresh_key_and_page_navigation_update_cursor() {
+    fn page_navigation_updates_cursor_and_uppercase_r_does_nothing() {
         let watched: BTreeSet<String> = ["a".to_string()].into();
         let rows: Vec<_> = (0..15).map(|i| cand(&format!("p{i:02}"))).collect();
         let mut p = Picker::new(rows, &watched);
-        assert_eq!(p.handle(key(KeyCode::Char('R'))), Outcome::Refresh);
+        assert_eq!(p.handle(key(KeyCode::Char('R'))), Outcome::Continue);
+        assert_eq!(p.cursor, 0);
         assert_eq!(p.handle(key(KeyCode::PageDown)), Outcome::Continue);
         assert_eq!(p.cursor, 10);
         assert_eq!(p.handle(key(KeyCode::End)), Outcome::Continue);
@@ -362,8 +379,6 @@ mod tests {
         assert_eq!(p.handle(key(KeyCode::PageUp)), Outcome::Continue);
         assert_eq!(p.cursor, 4);
         assert_eq!(p.handle(key(KeyCode::Home)), Outcome::Continue);
-        assert_eq!(p.cursor, 0);
-        p.set_rows(vec![cand("only")]);
         assert_eq!(p.cursor, 0);
     }
 

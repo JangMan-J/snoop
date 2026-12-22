@@ -23,7 +23,7 @@
 use anyhow::{Context, Result, anyhow};
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::SystemTime;
@@ -219,6 +219,121 @@ pub fn human_duration(d: ChronoDuration) -> String {
     }
 }
 
+/// Local recorder availability, not a test of client routing or inference.
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RecordingRoute {
+    Off,
+    TimerExpired,
+    ProxyListening,
+    ProxyServiceRunning,
+    ProxyUnavailable,
+    EnvoyRecorderAvailable,
+    EnvoyUnavailable,
+    EnvoyRecorderUnavailable,
+}
+
+impl RecordingRoute {
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::Off => "recording off",
+            Self::TimerExpired => "recording paused (timer expired)",
+            Self::ProxyListening => "watch proxy socket listening",
+            Self::ProxyServiceRunning => "watch proxy service running",
+            Self::ProxyUnavailable => "watch proxy not running",
+            Self::EnvoyRecorderAvailable => "Envoy and recorder available",
+            Self::EnvoyUnavailable => "Envoy not ready",
+            Self::EnvoyRecorderUnavailable => "Envoy ready, watch recorder unavailable",
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct ObservedExchange {
+    pub at: DateTime<Utc>,
+    pub host: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct RecordingFeedback {
+    pub route: RecordingRoute,
+    pub last_exchanges: BTreeMap<String, ObservedExchange>,
+}
+
+impl RecordingFeedback {
+    /// Sample recent saved records from the current backend and watch window.
+    /// A match proves that an exchange to a watched host was saved; an absent
+    /// match is not proof of a routing failure. Providers can share hosts.
+    pub fn read(state: &WatchState, dir: &str, now: DateTime<Utc>, route: RecordingRoute) -> Self {
+        let mut last_exchanges = BTreeMap::<String, ObservedExchange>::new();
+        if !state.is_active(now) {
+            return Self {
+                route,
+                last_exchanges,
+            };
+        }
+        let port = if state.uses_envoy_sni() {
+            crate::envoy_sni::LOGICAL_HTTPS_PORT
+        } else {
+            state.port
+        };
+        // Bound the amount of JSONL the interactive picker reads on each tick.
+        for path in crate::log_streamer::find_all_jsonl_logs(&format!("{dir}/{port}"))
+            .into_iter()
+            .take(4)
+        {
+            for rec in crate::log_streamer::load_file_records(&path) {
+                let Ok(at) = rec.timestamp.parse::<DateTime<Utc>>() else {
+                    continue;
+                };
+                if at > now || state.enabled_at.is_some_and(|start| at < start) {
+                    continue;
+                }
+                let host = &rec.request.target_host;
+                for endpoint in &state.endpoints {
+                    if endpoint
+                        .hosts
+                        .iter()
+                        .any(|target| host_covers(target, host))
+                        && last_exchanges
+                            .get(&endpoint.provider)
+                            .is_none_or(|last| at > last.at)
+                    {
+                        last_exchanges.insert(
+                            endpoint.provider.clone(),
+                            ObservedExchange {
+                                at,
+                                host: host.clone(),
+                            },
+                        );
+                    }
+                }
+            }
+        }
+        Self {
+            route,
+            last_exchanges,
+        }
+    }
+
+    pub fn provider_status(&self, provider: &str) -> String {
+        if let Some(exchange) = self.last_exchanges.get(provider) {
+            return format!(
+                "recorded {}",
+                exchange
+                    .at
+                    .with_timezone(&chrono::Local)
+                    .format("%b %d %H:%M:%S")
+            );
+        }
+        match self.route {
+            RecordingRoute::Off | RecordingRoute::TimerExpired => "not recording",
+            _ => "no recent capture found",
+        }
+        .into()
+    }
+}
+
 // ---------------------------------------------------------------------------
 // State file
 // ---------------------------------------------------------------------------
@@ -378,8 +493,8 @@ struct BuiltinProviderCatalog {
 
 const BUILTIN_CATALOG_JSON: &str = include_str!("builtin-endpoints.json");
 
-/// Optional refreshed catalog (`~/.snoop/endpoints.json`) written by
-/// `snoop envoy refresh`, falling back to the checked-in catalog.
+/// Optional local catalog override (`~/.snoop/endpoints.json`),
+/// falling back to the checked-in catalog.
 pub fn user_endpoints_path() -> PathBuf {
     snoop_dir().join("endpoints.json")
 }

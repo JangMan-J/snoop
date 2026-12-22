@@ -31,7 +31,6 @@ const NFT_PATH: &str = "/etc/nftables-snoop-local-sni.conf";
 const FISH_CA_CONF_REL: &str = ".config/fish/conf.d/60-snoop-ca.fish";
 const POSIX_CA_ENV_REL: &str = ".config/snoop/ca-env.sh";
 const FLOATING_EGRESS: &str = "/usr/local/libexec/floating-egress-routes";
-const PI_CATALOG_API: &str = "https://pi.dev/api/models?types=chat,image,classifier";
 /// Hosts every enable must prove reachable through Envoy before and after DNS attaches.
 const CANARY_HOSTS: &[&str] = &[
     "daily-cloudcode-pa.googleapis.com",
@@ -590,56 +589,6 @@ fn retry<F: FnMut() -> Result<()>>(deadline: Duration, mut f: F) -> Result<()> {
             Err(_) => std::thread::sleep(Duration::from_millis(250)),
         }
     }
-}
-
-/// Fetch the current public model endpoint catalog (`pi.dev/api/models`) and
-/// save it to `~/.snoop/endpoints.json` without requiring `pi`.
-/// Runs on a dedicated OS thread so it is safe to call from `#[tokio::main]`.
-pub fn refresh_endpoints() -> Result<(usize, PathBuf)> {
-    std::thread::spawn(refresh_endpoints_sync)
-        .join()
-        .map_err(|_| anyhow::anyhow!("endpoint refresh thread panicked"))?
-}
-
-fn refresh_endpoints_sync() -> Result<(usize, PathBuf)> {
-    let client = reqwest::blocking::Client::builder()
-        .no_proxy()
-        .timeout(Duration::from_secs(15))
-        .build()?;
-    let raw: serde_json::Value = client
-        .get(PI_CATALOG_API)
-        .send()
-        .context("fetching provider endpoints catalog")?
-        .error_for_status()?
-        .json()?;
-    let obj = raw
-        .as_object()
-        .context("unexpected catalog JSON shape (expected object)")?;
-    let mut rows = Vec::new();
-    for (provider, models) in obj {
-        let mut seen = std::collections::BTreeSet::new();
-        let mut endpoints = Vec::new();
-        if let Some(arr) = models.as_array() {
-            for m in arr {
-                let api = m.get("api").and_then(|v| v.as_str()).unwrap_or("");
-                let base_url = m.get("baseUrl").and_then(|v| v.as_str()).unwrap_or("");
-                if seen.insert((api.to_string(), base_url.to_string())) {
-                    endpoints.push(serde_json::json!({ "api": api, "baseUrl": base_url }));
-                }
-            }
-        }
-        rows.push(serde_json::json!({
-            "provider": provider,
-            "endpoints": endpoints,
-        }));
-    }
-    let dest = crate::watch::user_endpoints_path();
-    if let Some(parent) = dest.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let count = rows.len();
-    std::fs::write(&dest, serde_json::to_string_pretty(&rows)? + "\n")?;
-    Ok((count, dest))
 }
 
 pub fn enable(opts: &EnableOptions) -> Result<String> {
