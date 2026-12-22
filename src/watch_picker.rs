@@ -157,6 +157,11 @@ impl PickerStatus {
 const ROW_PREFIX: usize = 6;
 const COLUMN_GAP: usize = 2;
 
+fn screen_padding(cols: usize, rows: usize) -> (usize, usize) {
+    // Keep room for the controls in tight panes.
+    (if cols >= 48 { 2 } else { 0 }, usize::from(rows >= 14))
+}
+
 struct ProviderColumns {
     provider: usize,
     status: usize,
@@ -292,22 +297,24 @@ pub fn run(
             next_check = Instant::now() + tick;
         }
         let (cols, rows_avail) = terminal::size().unwrap_or((120, 40));
-        let max_cols = cols as usize;
-        let max_rows = rows_avail as usize;
-        let columns = ProviderColumns::new(max_cols);
+        let (side_pad, vertical_pad) = screen_padding(cols as usize, rows_avail as usize);
+        let content_cols = (cols as usize).saturating_sub(2 * side_pad);
+        let content_end = (rows_avail as usize).saturating_sub(vertical_pad);
+        let content_rows = content_end.saturating_sub(vertical_pad);
+        let columns = ProviderColumns::new(content_cols);
 
         queue!(out, cursor::MoveTo(0, 0), terminal::Clear(ClearType::All))?;
-        let mut line = 0usize;
+        let mut line = vertical_pad;
         let put_row = |out: &mut std::io::Stdout,
                        line: &mut usize,
                        text: &str,
                        bold: bool|
          -> std::io::Result<()> {
-            if *line >= max_rows {
+            if *line >= content_end {
                 return Ok(());
             }
-            let clipped = clip(text, max_cols);
-            queue!(out, cursor::MoveTo(0, *line as u16))?;
+            let clipped = clip(text, content_cols);
+            queue!(out, cursor::MoveTo(side_pad as u16, *line as u16))?;
             if bold {
                 queue!(out, SetAttribute(Attribute::Bold))?;
             }
@@ -333,7 +340,7 @@ pub fn run(
             status.feedback.route.description(status.port)
         );
         // On a six-line terminal reserve one line for the list and two for keys.
-        let recorder_line = if max_rows < 7 {
+        let recorder_line = if content_rows < 7 {
             action_note
                 .as_deref()
                 .filter(|note: &&str| note.starts_with("Could not"))
@@ -342,14 +349,14 @@ pub fn run(
             &saved_line
         };
         put_row(&mut out, &mut line, recorder_line, false)?;
-        if max_rows >= 7 {
+        if content_rows >= 7 {
             if let Some(note) = action_note.as_deref() {
                 put_row(&mut out, &mut line, note, false)?;
             } else if let Some(hint) = status.feedback.route.launch_hint() {
                 put_row(&mut out, &mut line, hint, false)?;
             }
         }
-        if max_rows >= 12 {
+        if content_rows >= 12 {
             put_row(
                 &mut out,
                 &mut line,
@@ -363,8 +370,8 @@ pub fn run(
         }
 
         // Reserve two lines for keys even when the terminal is short.
-        let bottom_base = if max_rows >= 12 { 3 } else { 2 };
-        let avail_before_scroll = max_rows.saturating_sub(line + bottom_base).max(1);
+        let bottom_base = if content_rows >= 12 { 3 } else { 2 };
+        let avail_before_scroll = content_end.saturating_sub(line + bottom_base).max(1);
         let show_scroll_hint = avail_before_scroll > 1 && picker.rows.len() > avail_before_scroll;
         let list_rows_avail = if show_scroll_hint {
             avail_before_scroll.saturating_sub(1).max(1)
@@ -421,7 +428,7 @@ pub fn run(
                 )?;
             }
         }
-        if max_rows >= 12 {
+        if content_rows >= 12 {
             let detail = picker.rows.get(picker.cursor).and_then(|row| {
                 let hosts = row.hosts.join(", ");
                 (row.provider.width() > columns.provider || hosts.width() > columns.hosts)
@@ -493,7 +500,9 @@ mod tests {
 
     #[test]
     fn provider_columns_stay_aligned_for_long_and_wide_text() {
-        for width in [80, 120] {
+        for cols in [80, 120] {
+            let (side_pad, _) = screen_padding(cols, 24);
+            let width = cols - 2 * side_pad;
             let columns = ProviderColumns::new(width);
             let wide = "界".repeat(30);
             let long_host = "api.very-long-host.example.test".repeat(6);
@@ -502,7 +511,7 @@ mod tests {
             let status_start = ROW_PREFIX + columns.provider + COLUMN_GAP;
             let host_start = status_start + columns.status + COLUMN_GAP;
             for row in [&first, &second] {
-                assert_eq!(row.width(), width);
+                assert_eq!(row.width() + 2 * side_pad, cols);
                 assert_eq!(row[..row.find("watching").unwrap()].width(), status_start);
                 assert_eq!(row[..row.find("api.").unwrap()].width(), host_start);
                 assert!(row.ends_with('…'));
@@ -517,6 +526,13 @@ mod tests {
             assert_eq!(long_status.width(), width);
         }
         assert_eq!(clip("abc\u{1b}def", 4), "abc…");
+    }
+
+    #[test]
+    fn screen_padding_leaves_room_in_short_or_narrow_panes() {
+        assert_eq!(screen_padding(80, 24), (2, 1));
+        assert_eq!(screen_padding(64, 6), (2, 0));
+        assert_eq!(screen_padding(40, 13), (0, 0));
     }
 
     #[test]
