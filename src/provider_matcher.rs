@@ -302,7 +302,7 @@ pub struct ProviderDefinition {
     pub tool_contract: Option<ToolContractConfig>,
     /// pi `api` dialect names (`anthropic-messages`, `openai-completions`, …)
     /// whose wire format this manifest's payload, system-prompt, tool and SSE
-    /// sections describe. `providers sync` clones those sections into a
+    /// sections describe. Store reconciliation clones those sections into a
     /// provider the store names but no manifest covers. Empty for manifests
     /// that describe a single vendor's quirks rather than a reusable dialect.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -402,7 +402,7 @@ impl ProviderRegistry {
     /// Overlay every `*.json` manifest in `dir` onto the registry, by file
     /// name: a manifest replaces the entry with its id, else is appended.
     /// Unreadable or malformed files are skipped. `skip_generated` ignores
-    /// files `providers sync` wrote (see `provider_sync`).
+    /// files marked `generated` (see `provider_sync`).
     pub(crate) fn overlay_dir(&mut self, dir: &std::path::Path, skip_generated: bool) {
         let Ok(entries) = std::fs::read_dir(dir) else {
             return;

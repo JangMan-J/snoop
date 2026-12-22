@@ -1,0 +1,49 @@
+name: Read release version
+on:
+  workflow_call:
+    outputs:
+      version:
+        description: Cargo version to release, or empty if this push did not bump it
+        value: ${{ jobs.detect.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.compare.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: compare
+        env:
+          BEFORE: ${{ github.event.before }}
+        shell: python
+        run: |
+          import os
+          import subprocess
+          import tomllib
+          from pathlib import Path
+
+          def precedence(version):
+              # SemVer: ignore build metadata; a final release sorts after its prereleases.
+              core, sep, pre = version.split("+")[0].partition("-")
+              ids = tuple((0, int(s)) if s.isdigit() else (1, s) for s in pre.split(".") if s)
+              return tuple(map(int, core.split("."))), not sep, ids
+
+          current = tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"]
+          if os.environ["GITHUB_EVENT_NAME"] == "push":
+              before = os.environ["BEFORE"]
+              if before == "0" * 40:
+                  raise SystemExit(0)
+              old_manifest = subprocess.check_output(["git", "show", before + ":Cargo.toml"], text=True)
+              previous = tomllib.loads(old_manifest)["package"]["version"]
+              if precedence(current) <= precedence(previous):
+                  print(f"No version bump ({previous} -> {current}).")
+                  raise SystemExit(0)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as outputs:
+              print(f"version={current}", file=outputs)

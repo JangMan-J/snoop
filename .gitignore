@@ -1,4 +1,5 @@
 # Build outputs and local tooling
+AGENTS.md
 target/
 dist/
 node_modules/

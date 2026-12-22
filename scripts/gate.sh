@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# snoop 5-gate verification and binary sync tool
+# snoop verification and release build
 # Usage:
-#   ./scripts/gate.sh                  # Run 5 gates & sync ~/.local/bin/snoop
-#   ./scripts/gate.sh -c "commit msg"  # Run 5 gates, sync binary, and commit
-#   ./scripts/gate.sh -p               # Run 5 gates, sync binary, and push
-#   ./scripts/gate.sh -c "msg" -p      # Run 5 gates, sync, commit, and push
+#   ./scripts/gate.sh                  # Verify and build
+#   ./scripts/gate.sh -c "commit msg"  # Verify, build, and commit
+#   ./scripts/gate.sh -p               # Verify, build, and push
+#   ./scripts/gate.sh -c "msg" -p      # Verify, build, commit, and push
 
 set -euo pipefail
 
@@ -45,22 +45,11 @@ cargo clippy --all-targets -- -D warnings
 echo "=== [4/5] Running Test Suite (cargo test) ==="
 cargo test
 
-echo "=== [5/5] Building Release Binary & Syncing ~/.local/bin/snoop ==="
-cargo build --release
-mkdir -p "${HOME}/.local/bin"
-# Replace the directory entry, not the inode a running daemon is executing.
-SYNC_TMP=$(mktemp "${HOME}/.local/bin/.snoop.XXXXXX")
-trap 'rm -f -- "$SYNC_TMP"' EXIT
-install -m 755 target/release/snoop "$SYNC_TMP"
-mv -f -- "$SYNC_TMP" "${HOME}/.local/bin/snoop"
-trap - EXIT
-
-if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet snoop-watch.service 2>/dev/null; then
-  systemctl --user restart snoop-watch.service 2>/dev/null || true
-fi
+echo "=== [5/5] Building Release Binary ==="
+cargo build --release --locked
 
 echo ""
-echo "All 5 gates passed. snoop binary synced to ${HOME}/.local/bin/snoop"
+echo "All 5 gates passed. Release build: ${CARGO_TARGET_DIR:-target}/release/snoop (nothing installed or restarted)"
 
 if [ -n "${COMMIT_MSG}" ]; then
   echo ""

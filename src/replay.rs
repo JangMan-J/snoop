@@ -926,9 +926,9 @@ impl ReplayOrchestrator {
 
         let daemon_port = resolve_daemon_port(plan.daemon_port);
         let control = ControlClient::new(daemon_port);
-        control.health().with_context(|| {
-            format!("snoop daemon not reachable on port {daemon_port}; run `snoop start` first")
-        })?;
+        control
+            .health()
+            .with_context(|| format!("snoop daemon not reachable on port {daemon_port}"))?;
 
         let mut harness_results = Vec::new();
         for harness in &plan.harnesses {

@@ -135,13 +135,6 @@ impl InterceptionEnv {
             cmd.env(k, v);
         }
     }
-
-    pub fn shell_exports(&self) -> Vec<String> {
-        self.vars
-            .iter()
-            .map(|(k, v)| format!("export {}=\"{}\"", k, v.replace('\"', "\\\"")))
-            .collect()
-    }
 }
 
 /// Copy `input` to `echo` unchanged and write one NDJSON record per line to

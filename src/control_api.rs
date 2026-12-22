@@ -65,8 +65,7 @@ impl ControlApi {
                     "records_written": self.records_written.load(Ordering::Relaxed),
                     "capture_write_errors": self.write_errors.load(Ordering::Relaxed),
                     "pool_size": self.pool_size,
-                    // Daemon identity: lets `snoop start`/`status` detect a
-                    // stale test binary squatting on the port.
+                    // Let `snoop status` identify a daemon from a different build.
                     "binary": std::env::current_exe()
                         .ok()
                         .map(|p| p.to_string_lossy().to_string()),

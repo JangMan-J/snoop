@@ -12,7 +12,14 @@ mod contract_import;
 fn check_stdio_import(command: &[&str], input: &[u8], path: &str) {
     let dir = tempfile::tempdir().unwrap();
     let mut child = Command::new(env!("CARGO_BIN_EXE_snoop"))
-        .args(["stdio", "--targets", "full", "--log-dir"])
+        .args([
+            "capture",
+            "--transport",
+            "stdio",
+            "--targets",
+            "full",
+            "--log-dir",
+        ])
         .arg(dir.path())
         .args(["--channel", "demo", "--"])
         .args(command)

@@ -27,9 +27,9 @@
 //!    manifests, then files by name, then derived definitions by id), and
 //!    ties in `detect_provider` go to the earliest entry.
 //!
-//! `snoop providers sync` writes derived definitions as `<id>.json` files
-//! marked `"generated"`; `--check` fails when they have drifted. Hand-written
-//! manifests are never rewritten.
+//! `plan` reports which generated manifests drifted from the store; `apply`
+//! writes derived definitions as `<id>.json` files marked `"generated"`.
+//! Hand-written manifests are never rewritten.
 
 use crate::pi_store::{Endpoint, PiStore, SourceState, StoreProvider};
 use crate::provider_matcher::{
@@ -41,7 +41,7 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-/// Key marking a manifest file written by `providers sync`.
+/// Key marking a generated manifest file (see `plan` and `apply`).
 pub const GENERATED_KEY: &str = "generated";
 pub const DERIVED_VERSION: &str = "store-derived";
 
@@ -432,7 +432,7 @@ fn is_generated(content: &str) -> bool {
         .is_some()
 }
 
-/// Render one derived definition as the file `providers sync` owns.
+/// Render one derived definition as a generated manifest file.
 pub fn render_generated(def: &ProviderDefinition, res: &ProviderResolution) -> String {
     let mut value = serde_json::to_value(def).unwrap_or(Value::Null);
     if let Some(obj) = value.as_object_mut() {
@@ -461,7 +461,7 @@ fn hand_written_registry(dir: &Path) -> ProviderRegistry {
     registry
 }
 
-/// Plan what `providers sync` would do in `dir`. Touches nothing.
+/// Plan which generated manifests `apply` would write or remove in `dir`. Touches nothing.
 pub fn plan(dir: &Path, store: &PiStore) -> SyncPlan {
     let registry = hand_written_registry(dir);
     let reconciliation = reconcile(&registry, store);
