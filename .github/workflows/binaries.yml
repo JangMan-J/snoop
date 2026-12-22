@@ -1,0 +1,43 @@
+name: Build binaries
+on:
+  push:
+    branches: [main]
+    paths: [Cargo.toml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    uses: ./.github/workflows/release-version.yml
+
+  build:
+    needs: version
+    if: needs.version.outputs.version != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      ARCHIVE: snoop-${{ needs.version.outputs.version }}-${{ matrix.arch }}-unknown-linux-gnu.tar.gz
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: cargo build --release --locked --bin snoop
+      - name: Check and package executable
+        run: |
+          test "$(target/release/snoop --version)" = "snoop $VERSION"
+          tar -czf "$ARCHIVE" README.md rulesets -C target/release snoop
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          archive: false
+          path: ${{ env.ARCHIVE }}
+          if-no-files-found: error

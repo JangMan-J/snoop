@@ -1,7 +1,16 @@
 [package]
-name = "snoop"
+name = "llm-snoop"
 version = "0.11.0"
 edition = "2024"
+description = "A command-line recorder and packet inspector for LLM traffic"
+repository = "https://github.com/JangMan-J/snoop"
+
+[lib]
+name = "snoop"
+
+[[bin]]
+name = "snoop"
+path = "src/main.rs"
 
 [dependencies]
 anyhow = "1.0.104"

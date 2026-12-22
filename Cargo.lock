@@ -1138,6 +1138,48 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92daf443525c4cce67b150400bc2316076100ce0b3686209eb8cf3c31612e6f0"
 
 [[package]]
+name = "llm-snoop"
+version = "0.11.0"
+dependencies = [
+ "anyhow",
+ "base64",
+ "brotli",
+ "bytes",
+ "chrono",
+ "clap",
+ "crossterm",
+ "dirs",
+ "flate2",
+ "futures-util",
+ "http",
+ "http-body",
+ "http-body-util",
+ "httparse",
+ "hyper",
+ "hyper-util",
+ "libc",
+ "rcgen",
+ "reqwest",
+ "rusqlite",
+ "rustls",
+ "rustls-pemfile",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "similar",
+ "tempfile",
+ "tokio",
+ "tokio-rustls",
+ "tower-service",
+ "unicode-width",
+ "url",
+ "uuid",
+ "walkdir",
+ "zstd",
+]
+
+[[package]]
 name = "lock_api"
 version = "0.4.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1889,48 +1931,6 @@ name = "smallvec"
 version = "1.15.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ed6a63f02c8539c91a8685a86f4099661ba3da017932f6ebbea6de3f0fa7c90"
-
-[[package]]
-name = "snoop"
-version = "0.11.0"
-dependencies = [
- "anyhow",
- "base64",
- "brotli",
- "bytes",
- "chrono",
- "clap",
- "crossterm",
- "dirs",
- "flate2",
- "futures-util",
- "http",
- "http-body",
- "http-body-util",
- "httparse",
- "hyper",
- "hyper-util",
- "libc",
- "rcgen",
- "reqwest",
- "rusqlite",
- "rustls",
- "rustls-pemfile",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
- "similar",
- "tempfile",
- "tokio",
- "tokio-rustls",
- "tower-service",
- "unicode-width",
- "url",
- "uuid",
- "walkdir",
- "zstd",
-]
 
 [[package]]
 name = "socket2"
