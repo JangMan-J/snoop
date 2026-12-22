@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="snoop — LLM packet inspector. HTTP, SSE, WebSocket and stdio, captured lossless.">
+<title>snoop — LLM packet inspector. HTTP, SSE, WebSocket and stdio, captured lossless.</title>
+<desc>A pincer lifts a copy from a tapped stream; the original flows on untouched.</desc>
+<style>
+.bg{fill:#10151d}.fg{fill:#e9ece9}.mid{fill:#cdd4db}.muted{fill:#99a5b1}.hot{fill:#90bfae}
+.wire{fill:none;stroke:#53667c;stroke-width:4}
+.pkt{fill:#283649;stroke:#8293a7;stroke-width:2}
+.pkthot{fill:#315954;stroke:#b4d6c7;stroke-width:2}
+.drop{fill:none;stroke:#90bfae;stroke-width:3;stroke-dasharray:9 8}
+.chip{fill:#315954;stroke:#b4d6c7;stroke-width:2}
+.mono{font-family:'Geist Mono','JetBrains Mono','Cascadia Code','IBM Plex Mono',monospace}
+.sans{font-family:'Geist','DM Sans','IBM Plex Sans',sans-serif}
+</style>
+<defs>
+<pattern id="texture" width="16" height="16" patternUnits="userSpaceOnUse">
+  <circle cx="8" cy="8" r="1" fill="#222c39"/>
+</pattern>
+<linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+  <stop stop-color="#5b7189"/><stop offset="1" stop-color="#2b3849"/>
+</linearGradient>
+<linearGradient id="copper" x1="0" y1="0" x2="0" y2="1">
+  <stop stop-color="#e0c79c"/><stop offset="1" stop-color="#a8814f"/>
+</linearGradient>
+<linearGradient id="sage" x1="0" y1="0" x2="0" y2="1">
+  <stop stop-color="#9fd3ba"/><stop offset="1" stop-color="#4d7a6a"/>
+</linearGradient>
+</defs>
+<rect class="bg" width="1280" height="640"/>
+<rect width="1280" height="640" fill="url(#texture)"/>
+
+<!-- wordmark lockup -->
+<text class="sans fg" x="132" y="330" font-size="170" font-weight="800" letter-spacing="-4">snoop</text>
+<rect class="hot" x="646" y="292" width="74" height="38"/>
+<text class="sans mid" x="136" y="410" font-size="44" font-weight="600">LLM packet inspector</text>
+<text class="sans muted" x="136" y="464" font-size="30">HTTP · SSE · WebSocket · stdio, captured lossless.</text>
+
+<!-- motif: the tap -->
+<g>
+  <!-- echo arcs around the tap node -->
+  <path d="M918 168 A78 78 0 0 1 1062 158" fill="none" stroke="#53667c" stroke-width="2" opacity="0.5"/>
+  <path d="M898 152 A104 104 0 0 1 1082 140" fill="none" stroke="#90bfae" stroke-width="1.5" opacity="0.3"/>
+  <!-- request stream -->
+  <path d="M786 222 C880 196, 930 250, 990 224 C1060 198, 1120 236, 1200 214" fill="none" stroke="url(#steel)" stroke-width="4.5"/>
+  <!-- signal riding the stream -->
+  <path d="M850 224 q9 -15 18 0 t18 0 t18 0 t18 0 t18 0 t18 0" fill="none" stroke="#90bfae" stroke-width="2.5"/>
+  <!-- tap node: cutaway rings -->
+  <circle cx="990" cy="224" r="40" fill="none" stroke="#90bfae" stroke-width="2" stroke-dasharray="7 7" opacity="0.6"/>
+  <circle cx="990" cy="224" r="24" fill="url(#steel)" stroke="#8293a7" stroke-width="2"/>
+  <circle cx="990" cy="224" r="16" fill="url(#copper)"/>
+  <circle cx="990" cy="224" r="8" fill="url(#sage)"/>
+  <!-- lifted copy: sage disc in pincer jaws -->
+  <g transform="rotate(-10 1100 120)">
+    <ellipse cx="1100" cy="120" rx="54" ry="20" fill="url(#sage)" stroke="#b4d6c7" stroke-width="2"/>
+    <ellipse cx="1100" cy="120" rx="36" ry="12" fill="none" stroke="#2c4a40" stroke-width="1.5" opacity="0.65"/>
+    <ellipse cx="1100" cy="120" rx="9" ry="4" fill="#2c4a40"/>
+  </g>
+  <path d="M1200 58 C1175 62, 1158 80, 1143 106" fill="none" stroke="url(#steel)" stroke-width="7" stroke-linecap="round"/>
+  <path d="M1200 122 C1180 122, 1162 124, 1147 130" fill="none" stroke="url(#steel)" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="1143" cy="106" r="5" fill="#8293a7"/>
+  <circle cx="1147" cy="130" r="5" fill="#8293a7"/>
+  <!-- the copy, tagged by digest -->
+  <line x1="1072" y1="138" x2="1040" y2="300" stroke="#90bfae" stroke-width="2" stroke-dasharray="6 6" opacity="0.8"/>
+  <rect class="chip" x="956" y="300" width="168" height="44" rx="10"/>
+  <text class="mono" x="1040" y="328" font-size="20" fill="#d6efe2" text-anchor="middle">9f2c…41ab</text>
+  <!-- response stream, undisturbed -->
+  <path d="M786 442 C890 424, 970 456, 1060 440 C1110 432, 1160 440, 1200 438" fill="none" stroke="url(#steel)" stroke-width="4" opacity="0.85"/>
+  <circle cx="900" cy="436" r="10" fill="none" stroke="#8293a7" stroke-width="2.5"/>
+  <circle cx="950" cy="442" r="10" fill="none" stroke="#8293a7" stroke-width="2.5"/>
+  <circle cx="1060" cy="441" r="6" fill="#90bfae"/>
+</g>
+</svg>

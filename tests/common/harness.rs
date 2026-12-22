@@ -53,8 +53,7 @@ impl SnoopTestHarness {
             }
         };
 
-        // The CLI can start a daemon indirectly (`snoop run`/`start` call
-        // DaemonLifecycle::ensure_running). That daemon is a grandchild of the
+        // Capture and prompt replay start a daemon indirectly. It is a grandchild of the
         // test process, so a Child handle cannot reach it; the guard kills it
         // by the pid it records in the temp HOME.
         let daemon_guard = DaemonGuard::new(db_dir.join("daemon-state.json"));

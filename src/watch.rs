@@ -23,7 +23,7 @@
 use anyhow::{Context, Result, anyhow};
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::SystemTime;
@@ -219,6 +219,134 @@ pub fn human_duration(d: ChronoDuration) -> String {
     }
 }
 
+/// Local recorder availability, not a test of client routing or inference.
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RecordingRoute {
+    Off,
+    TimerExpired,
+    ProxyListening,
+    ProxyServiceRunning,
+    ProxyUnavailable,
+    EnvoyRecorderAvailable,
+    EnvoyUnavailable,
+    EnvoyRecorderUnavailable,
+}
+
+impl RecordingRoute {
+    pub fn description(self, port: u16) -> String {
+        match self {
+            Self::ProxyListening => return format!("Now listening on http://127.0.0.1:{port}"),
+            Self::ProxyServiceRunning => {
+                return format!("Watch proxy did not answer at http://127.0.0.1:{port}");
+            }
+            Self::Off => "Recording off",
+            Self::TimerExpired => "Recording paused (timer expired)",
+            Self::ProxyUnavailable => "Watch proxy not running",
+            Self::EnvoyRecorderAvailable => "Envoy and recorder available",
+            Self::EnvoyUnavailable => "Envoy not ready",
+            Self::EnvoyRecorderUnavailable => "Envoy ready, watch recorder unavailable",
+        }
+        .into()
+    }
+
+    pub fn launch_hint(self) -> Option<&'static str> {
+        match self {
+            Self::ProxyListening => {
+                Some("Launch or restart your client to pick up the proxy settings.")
+            }
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct ObservedExchange {
+    pub at: DateTime<Utc>,
+    pub host: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct RecordingFeedback {
+    pub route: RecordingRoute,
+    pub last_exchanges: BTreeMap<String, ObservedExchange>,
+}
+
+impl RecordingFeedback {
+    /// Sample recent saved records from the current backend and watch window.
+    /// A match proves that an exchange to a watched host was saved; an absent
+    /// match is not proof of a routing failure. Providers can share hosts.
+    pub fn read(state: &WatchState, dir: &str, now: DateTime<Utc>, route: RecordingRoute) -> Self {
+        let mut last_exchanges = BTreeMap::<String, ObservedExchange>::new();
+        if !state.is_active(now) {
+            return Self {
+                route,
+                last_exchanges,
+            };
+        }
+        let port = if state.uses_envoy_sni() {
+            crate::envoy_sni::LOGICAL_HTTPS_PORT
+        } else {
+            state.port
+        };
+        // Bound the amount of JSONL the interactive picker reads on each tick.
+        for path in crate::log_streamer::find_all_jsonl_logs(&format!("{dir}/{port}"))
+            .into_iter()
+            .take(4)
+        {
+            for rec in crate::log_streamer::load_file_records(&path) {
+                let Ok(at) = rec.timestamp.parse::<DateTime<Utc>>() else {
+                    continue;
+                };
+                if at > now || state.enabled_at.is_some_and(|start| at < start) {
+                    continue;
+                }
+                let host = &rec.request.target_host;
+                for endpoint in &state.endpoints {
+                    if endpoint
+                        .hosts
+                        .iter()
+                        .any(|target| host_covers(target, host))
+                        && last_exchanges
+                            .get(&endpoint.provider)
+                            .is_none_or(|last| at > last.at)
+                    {
+                        last_exchanges.insert(
+                            endpoint.provider.clone(),
+                            ObservedExchange {
+                                at,
+                                host: host.clone(),
+                            },
+                        );
+                    }
+                }
+            }
+        }
+        Self {
+            route,
+            last_exchanges,
+        }
+    }
+
+    pub fn provider_status(&self, provider: &str) -> String {
+        if let Some(exchange) = self.last_exchanges.get(provider) {
+            return format!(
+                "recorded {}",
+                exchange
+                    .at
+                    .with_timezone(&chrono::Local)
+                    .format("%b %d %H:%M:%S")
+            );
+        }
+        match self.route {
+            RecordingRoute::Off | RecordingRoute::TimerExpired => "not recording",
+            RecordingRoute::ProxyListening | RecordingRoute::EnvoyRecorderAvailable => "watching",
+            _ => "selected",
+        }
+        .into()
+    }
+}
+
 // ---------------------------------------------------------------------------
 // State file
 // ---------------------------------------------------------------------------
@@ -378,8 +506,8 @@ struct BuiltinProviderCatalog {
 
 const BUILTIN_CATALOG_JSON: &str = include_str!("builtin-endpoints.json");
 
-/// Optional refreshed catalog (`~/.snoop/endpoints.json`) written by
-/// `snoop envoy refresh`, falling back to the checked-in catalog.
+/// Optional local catalog override (`~/.snoop/endpoints.json`),
+/// falling back to the checked-in catalog.
 pub fn user_endpoints_path() -> PathBuf {
     snoop_dir().join("endpoints.json")
 }
@@ -828,6 +956,70 @@ pub fn disable_and_stop_units(port: u16) {
 
 pub fn service_active() -> bool {
     systemctl(&["is-active", "--quiet", UNIT_NAME])
+}
+
+pub fn service_pid() -> Option<u64> {
+    let result = std::process::Command::new("systemctl")
+        .args(["--user", "show", "--property=MainPID", "--value", UNIT_NAME])
+        .output()
+        .ok()?;
+    if !result.status.success() {
+        return None;
+    }
+    let pid = std::str::from_utf8(&result.stdout)
+        .ok()?
+        .trim()
+        .parse()
+        .ok()?;
+    (pid != 0).then_some(pid)
+}
+
+/// Check what an ordinary new Fish would actually export, not just what
+/// Snoop attempted to set in its universal scope. Only run on apply.
+pub fn fish_launch_check(port: u16, watch_file: &Path) -> &'static str {
+    if std::env::var("SNOOP_WATCH_NO_ENV").is_ok_and(|v| v == "1") {
+        return "Automatic shell environment export is disabled.";
+    }
+    let output = std::process::Command::new("timeout")
+        .args(["-k", "1s", "2s", "fish", "-c", "exec env -0"])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output();
+    let Ok(output) = output else {
+        return "Could not check a new Fish shell.";
+    };
+    let Ok(env) = std::str::from_utf8(&output.stdout) else {
+        return "Could not check a new Fish shell.";
+    };
+    if !output.status.success() {
+        return "Could not check a new Fish shell.";
+    }
+    let value = |key| {
+        env.split('\0')
+            .filter_map(|entry| entry.split_once('='))
+            .find(|(name, _)| *name == key)
+            .map(|(_, value)| value)
+    };
+    for (key, expected) in env_values(port, watch_file) {
+        if matches!(
+            key,
+            "HTTPS_PROXY" | "WSS_PROXY" | "SNOOP_PORT" | WATCH_FILE_ENV
+        ) && value(key) != Some(expected.as_str())
+        {
+            return "New Fish shells did not get all watch proxy settings.";
+        }
+    }
+    let hook = crate::interceptor::interceptor_path();
+    let hook = hook.to_string_lossy();
+    let mut args = value("NODE_OPTIONS").unwrap_or_default().split_whitespace();
+    while let Some(arg) = args.next() {
+        if arg.strip_prefix("--require=") == Some(hook.as_ref())
+            || (matches!(arg, "-r" | "--require") && args.next() == Some(hook.as_ref()))
+        {
+            return "New Fish shells export the watch proxy and Node hook.";
+        }
+    }
+    "New Fish shells export the proxy, but not Snoop’s Node hook."
 }
 
 pub fn socket_active() -> bool {

@@ -1,5 +1,5 @@
 //! Regression and conformance tests for December 2026 harness formats and CLI surface:
-//! - CLI `--help` visibility for `stub`, `replay`, `providers`, `parity`, `map`, `test`
+//! - CLI `--help` visibility for `stub`, `replay`, `parity`, `map`, `test`; `providers` is removed
 //! - Kimi 2.10, Claude 2.1.350, Codex 0.178, Agy 1.5.32, Muse 1.5.0, Grok 2.0.21 Unified
 //! - `/instructions`, namespaced tools (`type: "namespace"`), and Codex `/input[].additional_tools`
 //! - Grok `api2.cursor.sh` ConnectRPC capture host + envelope response preview
@@ -49,11 +49,7 @@ fn cli_help_exposes_user_facing_tools_and_keeps_internal_daemons_hidden() {
         "envoy",
         "watch",
         "live",
-        "run",
         "capture",
-        "stdio",
-        "start",
-        "stop",
         "tool-contract",
         "diff",
         "correspond",
@@ -61,7 +57,6 @@ fn cli_help_exposes_user_facing_tools_and_keeps_internal_daemons_hidden() {
         "map",
         "replay",
         "stub",
-        "providers",
         "db",
         "help",
     ] {
@@ -80,6 +75,17 @@ fn cli_help_exposes_user_facing_tools_and_keeps_internal_daemons_hidden() {
             .lines()
             .any(|line| line.trim_start().starts_with("daemon ")),
         "internal `daemon` entrypoint should stay hidden:\n{stdout}"
+    );
+
+    // `providers` was removed: store providers are derived at runtime by
+    // ProviderRegistry::load_default, so no manifest-sync CLI is needed.
+    let providers_gone = Command::new(bin)
+        .args(["providers", "status"])
+        .output()
+        .expect("run snoop providers status");
+    assert!(
+        !providers_gone.status.success(),
+        "`providers` command should be gone"
     );
 
     let export_help = Command::new(bin)
@@ -1107,6 +1113,8 @@ sys.stdout.flush()
 "#;
     let mut child = Command::new(env!("CARGO_BIN_EXE_snoop"))
         .args([
+            "capture",
+            "--transport",
             "stdio",
             "--channel",
             "grok",
@@ -1121,7 +1129,7 @@ sys.stdout.flush()
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("spawn snoop stdio");
+        .expect("spawn stdio capture");
     {
         let mut child_in = child.stdin.take().unwrap();
         child_in.write_all(stdin_data).unwrap();

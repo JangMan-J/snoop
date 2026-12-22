@@ -1278,12 +1278,12 @@ fn test_t3_p02_cli_capture_plus_idempotent_db_import() {
 }
 
 #[tokio::test]
-async fn test_t3_p04_snoop_run_harness_plus_tls_interception() {
+async fn capture_passes_child_output_through_to_stdout() {
     let harness = SnoopTestHarness::new().unwrap();
-    let run_out = harness.run_cli(&["run", "echo", "harness test"]);
+    let run_out = harness.run_cli(&["capture", "--", "echo", "harness test"]);
     assert!(
         run_out.status.success(),
-        "snoop run echo must succeed and exit 0. Stderr: {}",
+        "capture must pass echo through and exit 0. Stderr: {}",
         String::from_utf8_lossy(&run_out.stderr)
     );
     let stdout = String::from_utf8_lossy(&run_out.stdout);
@@ -1294,8 +1294,8 @@ async fn test_t3_p04_snoop_run_harness_plus_tls_interception() {
         stdout
     );
     assert!(
-        stderr.contains("[snoop]"),
-        "stderr missing [snoop] log header: {}",
+        stderr.contains("[snoop capture]"),
+        "stderr missing the capture notice: {}",
         stderr
     );
 }
