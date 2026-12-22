@@ -1,5 +1,7 @@
 <div align="center">
 
+![snoop — LLM packet inspector](assets/banner.png)
+
 # snoop
 
 **A command-line recorder for inspecting what AI clients send and what comes back.**

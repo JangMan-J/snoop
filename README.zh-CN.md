@@ -1,5 +1,7 @@
 <div align="center">
 
+![snoop — LLM packet inspector](assets/banner.png)
+
 # snoop
 
 **在命令行中记录并查看 AI 客户端收发的请求与响应。**

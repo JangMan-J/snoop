@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" font-family="'Geist Mono','JetBrains Mono','Cascadia Code','IBM Plex Mono',monospace">
+  <defs>
+    <radialGradient id="glowGreen" cx="25%" cy="20%" r="55%">
+      <stop offset="0%" stop-color="#3fb950" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#3fb950" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowCyan" cx="78%" cy="85%" r="60%">
+      <stop offset="0%" stop-color="#58a6ff" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#58a6ff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#21262d" stroke-width="1" opacity="0.55"/>
+    </pattern>
+    <linearGradient id="titleGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#a5f3c0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- bg -->
+  <rect width="1280" height="640" fill="#0d1117"/>
+  <rect width="1280" height="640" fill="url(#grid)"/>
+  <rect width="1280" height="640" fill="url(#glowGreen)"/>
+  <rect width="1280" height="640" fill="url(#glowCyan)"/>
+
+  <!-- faint wire path across -->
+  <path d="M -20 480 C 250 460, 380 320, 620 330 S 1000 420, 1300 260"
+        fill="none" stroke="#3fb950" stroke-width="2" opacity="0.35" stroke-dasharray="10 8"/>
+  <circle cx="620" cy="330" r="6" fill="#3fb950" opacity="0.9"/>
+  <circle cx="620" cy="330" r="14" fill="none" stroke="#3fb950" opacity="0.4"/>
+
+  <!-- LEFT -->
+  <g transform="translate(84,0)">
+    <!-- pill -->
+    <rect x="0" y="96" width="308" height="36" rx="18" fill="none" stroke="#3fb950" stroke-width="1.5" opacity="0.9"/>
+    <circle cx="22" cy="114" r="5" fill="#3fb950"/>
+    <text x="38" y="121" font-size="16" letter-spacing="2.5" fill="#3fb950" font-weight="700">LLM PACKET INSPECTOR</text>
+
+    <text x="-4" y="252" font-size="148" font-weight="800" fill="#ffffff" letter-spacing="-4">snoop</text>
+    <rect x="452" y="188" width="24" height="52" fill="#3fb950" opacity="0.95"/>
+
+    <text x="0" y="308" font-size="29" fill="#c9d1d9">Record what AI clients send —</text>
+    <text x="0" y="348" font-size="29" fill="#8b949e">and what comes back.</text>
+
+    <!-- command chips -->
+    <g font-size="19">
+      <rect x="0" y="392" width="212" height="48" rx="10" fill="#161b22" stroke="#30363d"/>
+      <text x="16" y="422" fill="#7ee787">$ snoop capture</text>
+
+      <rect x="224" y="392" width="168" height="48" rx="10" fill="#161b22" stroke="#30363d"/>
+      <text x="240" y="422" fill="#79c0ff">$ snoop live</text>
+
+      <rect x="404" y="392" width="162" height="48" rx="10" fill="#161b22" stroke="#30363d"/>
+      <text x="420" y="422" fill="#c9d1d9">$ snoop diff</text>
+    </g>
+
+    <text x="0" y="484" font-size="18" letter-spacing="3" fill="#6e7681">HTTP  •  SSE  •  WEBSOCKET  •  STDIO</text>
+  </g>
+
+  <!-- RIGHT terminal -->
+  <g transform="translate(700,84)">
+    <rect width="500" height="472" rx="16" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+    <rect width="500" height="472" rx="16" fill="none" stroke="#3fb950" stroke-width="1" opacity="0.18"/>
+    <!-- titlebar -->
+    <circle cx="28" cy="32" r="7" fill="#ff5f56"/>
+    <circle cx="52" cy="32" r="7" fill="#ebc247"/>
+    <circle cx="76" cy="32" r="7" fill="#3fb950"/>
+    <text x="104" y="39" font-size="17" fill="#8b949e">capture_20260214_120301.jsonl</text>
+    <line x1="0" y1="58" x2="500" y2="58" stroke="#30363d"/>
+
+    <g font-size="17.5" transform="translate(24,96)">
+      <text x="0" y="0" fill="#6e7681">{"channel": <tspan fill="#7ee787">"codex"</tspan>, <tspan fill="#6e7681">"api":</tspan> <tspan fill="#79c0ff">"openai-responses"</tspan>,</text>
+      <text x="0" y="32" fill="#6e7681"> "model": <tspan fill="#79c0ff">"gpt-5.4"</tspan>, <tspan fill="#6e7681">"transport":</tspan> <tspan fill="#7ee787">"sse"</tspan>,</text>
+      <text x="0" y="64" fill="#6e7681"> "toolset_sha256": <tspan fill="#79c0ff">"9f2c…41ab"</tspan>, <tspan fill="#6e7681">"lane":</tspan> <tspan fill="#7ee787">"main"</tspan>}</text>
+      <text x="0" y="112" fill="#3fb950">→ POST /v1/responses  <tspan fill="#6e7681">200  1,842 bytes</tspan></text>
+      <text x="0" y="160" fill="#6e7681">{"channel": <tspan fill="#7ee787">"pi"</tspan>, <tspan fill="#6e7681">"api":</tspan> <tspan fill="#79c0ff">"anthropic-messages"</tspan>,</text>
+      <text x="0" y="192" fill="#6e7681"> "model": <tspan fill="#79c0ff">"claude-opus-4-6"</tspan>, <tspan fill="#6e7681">"transport":</tspan> <tspan fill="#7ee787">"http"</tspan>}</text>
+      <text x="0" y="224" fill="#3fb950">→ POST /v1/messages  <tspan fill="#6e7681">200  2,311 bytes</tspan></text>
+      <text x="0" y="272" fill="#6e7681">{"channel": <tspan fill="#7ee787">"antigravity"</tspan>, <tspan fill="#6e7681">"transport":</tspan> <tspan fill="#7ee787">"ws-turn"</tspan>,</text>
+      <text x="0" y="304" fill="#6e7681"> "terminal": <tspan fill="#79c0ff">"response.completed"</tspan> / <tspan fill="#7ee787">"clean-eof"</tspan>}</text>
+      <text x="0" y="352" fill="#58a6ff">▊ pairing 12 calls → 12 results  ✓ lossless</text>
+    </g>
+  </g>
+
+  <!-- bottom-left version strip -->
+  <text x="84" y="586" font-size="16" fill="#484f58">lossless wire bytes  •  sidecars by sha256  •  views cite digests, not paths</text>
+  <text x="1090" y="586" font-size="16" fill="#484f58">snoop.v2</text>
+</svg>
