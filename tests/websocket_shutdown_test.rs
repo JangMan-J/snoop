@@ -1,14 +1,15 @@
 //! Stopping the daemon must not lose the last WebSocket turn.
 //!
 //! Regression: a WS turn record is written when the next client message
-//! arrives or the socket ends. `snoop stop` (SIGTERM) ended the process with the
-//! session still open, so the final turn of every live session was never written.
+//! arrives or the socket ends. Ending the capture with the session still open
+//! used to lose the final turn of each live session.
 
 use snoop::websocket::{Message, MessageAssembler};
+#[path = "support/capture_process.rs"]
+mod capture_process;
 #[path = "support/port.rs"]
 mod port;
 use std::path::Path;
-use std::process::Command;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -46,16 +47,6 @@ async fn message(socket: &mut TcpStream) {
     }
 }
 
-fn snoop(home: &Path, port: u16, logs: &Path, args: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_snoop"))
-        .args(args)
-        .env("HOME", home)
-        .env("SNOOP_PORT", port.to_string())
-        .env("LOG_DIR", logs)
-        .output()
-        .unwrap()
-}
-
 fn ws_records(logs: &Path) -> Vec<serde_json::Value> {
     walkdir::WalkDir::new(logs)
         .into_iter()
@@ -80,7 +71,7 @@ async fn stopping_the_daemon_writes_the_open_turn_of_a_live_session() {
     let home = tempfile::tempdir().unwrap();
     let logs = home.path().join("logs");
     let (port, _reservation) = port::reserve();
-    assert!(snoop(home.path(), port, &logs, &["start"]).status.success());
+    let capture = capture_process::CaptureProcess::start(home.path(), port, &logs);
 
     let upstream = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let upstream_port = upstream.local_addr().unwrap().port();
@@ -114,19 +105,12 @@ async fn stopping_the_daemon_writes_the_open_turn_of_a_live_session() {
         "the turn is still open before the stop"
     );
 
-    let stop = tokio::task::spawn_blocking({
-        let (home, logs) = (home.path().to_path_buf(), logs.clone());
-        move || snoop(&home, port, &logs, &["stop"])
-    });
-    let out = tokio::time::timeout(Duration::from_secs(15), stop)
+    let stop = tokio::task::spawn_blocking(move || capture.finish());
+    let status = tokio::time::timeout(Duration::from_secs(15), stop)
         .await
         .unwrap()
         .unwrap();
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    assert!(status.success());
 
     let records = ws_records(&logs);
     assert_eq!(records.len(), 1, "the open turn is written on shutdown");

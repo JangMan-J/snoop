@@ -1,5 +1,4 @@
 use snoop::proxy::ProxyServer;
-use std::path::PathBuf;
 use std::process::Command;
 
 #[test]
@@ -12,49 +11,32 @@ fn test_fail_fast_daemon_startup_invalid_log_dir() {
 }
 
 #[test]
-fn test_cli_subcommands_release_binary() {
-    let bin_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("target")
-        .join("release")
-        .join("snoop");
+fn daemon_cli_rejects_an_unwritable_log_root_from_env_or_flag() {
+    let bin = env!("CARGO_BIN_EXE_snoop");
+    let fail_fast_output = Command::new(bin)
+        .args(["daemon", "--port", "0"])
+        .env("LOG_DIR", "/proc/invalid_snoop_path")
+        .output()
+        .expect("run daemon with an invalid LOG_DIR");
+    assert!(
+        !fail_fast_output.status.success(),
+        "Daemon must exit non-zero on startup error"
+    );
 
-    if bin_path.exists() {
-        let help_output = Command::new(&bin_path)
-            .arg("--help")
-            .output()
-            .expect("Failed to execute snoop --help");
-        assert!(help_output.status.success());
-        let stdout = String::from_utf8_lossy(&help_output.stdout);
-        assert!(stdout.contains("start"));
-        assert!(stdout.contains("diff"));
-        assert!(stdout.contains("watch"));
-        assert!(stdout.contains("db"));
-
-        let fail_fast_output = Command::new(&bin_path)
-            .arg("daemon")
-            .arg("--port")
-            .arg("19997")
-            .env("LOG_DIR", "/proc/invalid_snoop_path")
-            .output()
-            .expect("Failed to execute snoop daemon");
-        assert!(
-            !fail_fast_output.status.success(),
-            "Daemon must exit non-zero on startup error"
-        );
-
-        let fail_fast_log_dir_output = Command::new(&bin_path)
-            .arg("daemon")
-            .arg("--port")
-            .arg("19998")
-            .arg("--log-dir")
-            .arg("/proc/invalid_snoop_log_dir_arg")
-            .output()
-            .expect("Failed to execute snoop daemon with --log-dir");
-        assert!(
-            !fail_fast_log_dir_output.status.success(),
-            "Daemon must exit non-zero when --log-dir is non-writable"
-        );
-    }
+    let fail_fast_log_dir_output = Command::new(bin)
+        .args([
+            "daemon",
+            "--port",
+            "0",
+            "--log-dir",
+            "/proc/invalid_snoop_log_dir_arg",
+        ])
+        .output()
+        .expect("run daemon with an invalid --log-dir");
+    assert!(
+        !fail_fast_log_dir_output.status.success(),
+        "Daemon must exit non-zero when --log-dir is non-writable"
+    );
 }
 
 #[test]

@@ -25,7 +25,7 @@ use crate::redact::{
 /// prompt extraction.
 pub use crate::capture_sink::BODY_SIDECAR_DIR;
 
-/// Environment variable consulted when no `--capture` CLI flag is given.
+/// Environment variable consulted when no `--targets` option is given.
 pub const CAPTURE_TARGETS_ENV: &str = "SNOOP_TARGETS";
 
 const ALL_TARGETS: &[&str] = &[

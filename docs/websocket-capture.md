@@ -9,7 +9,7 @@ The `ws-raw` target preserves exact payload bytes, including secrets inside thos
 The default `full` profile enables `ws-raw` (and `http-raw`). No flag is needed:
 
 ```sh
-snoop run codex exec "reply with the single word pong"
+snoop capture -- codex exec "reply with the single word pong"
 ```
 
 `redacted`, `shape`, and `minimal` do not enable it. Add it explicitly, for example `shape,ws-raw`. Use `ws-raw` alone for raw messages without the usual derived body capture. A leading preset can precede a comma-separated target list.
@@ -100,7 +100,7 @@ Observation sequence does not establish application causality. A raw message tim
 - After the first close frame, the relay allows two seconds for the peer's reply.
 - A normal write/flush has a 15-second timeout. During closure, the shorter close deadline applies.
 - EOF or a read/write failure marks the current derived record as truncated.
-- A turn record is written when the next client message arrives or the session ends. On SIGTERM or Ctrl-C (including `snoop stop`), the daemon ends every open session and waits up to three seconds, so each open turn is written with `stream-truncated-by-capture-stop` and `websocket-daemon-shutdown`. The flag means capture stopped, not that the provider stream failed; check the rendered events for a terminal event. SIGKILL still loses open turns.
+- A turn record is written when the next client message arrives or the session ends. On SIGTERM or Ctrl-C, the daemon ends every open session and waits up to three seconds, so each open turn is written with `stream-truncated-by-capture-stop` and `websocket-daemon-shutdown`. The flag means capture stopped, not that the provider stream failed; check the rendered events for a terminal event. SIGKILL still loses open turns.
 
 These are per-message and per-group logical bounds, not a process RSS limit. Serialization, temporary copies, multiple sessions, and initial HTTP framing add memory use.
 

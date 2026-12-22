@@ -354,9 +354,8 @@ if (typeof globalThis.fetch === 'function') {
   globalThis.fetch = async function (input, init) {
     let targetUrlStr = typeof input === 'string' ? input : (input?.url ? String(input.url) : String(input));
 
-    // Already aimed at the proxy (ANTHROPIC_BASE_URL etc. rewritten by
-    // `snoop start`): no URL rewrite needed, but the channel header still
-    // has to ride along or the capture loses its out-of-band identity.
+    // Already aimed at the proxy (for example via a client base URL).
+    // Keep the channel header even when no URL rewrite is needed.
     if (SNOOP_CHANNEL && targetUrlStr.startsWith(SNOOP_PREFIX)) {
       const headersObj = {
         ...(input && typeof input === 'object' && input.headers ? extractHeaders(input.headers) : {}),

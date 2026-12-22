@@ -1,6 +1,6 @@
 # Replay orchestration and the harness runner
 
-Design proposal for the harness runner. See [ADR 0005](adr/0005-harness-runner-deepening.md) for the implementation decision.
+Historical design proposal. See [ADR 0005](adr/0005-harness-runner-deepening.md) for the implementation decision. This predates the capture command consolidation; see the [current CLI](../README.md#commands) for usage.
 
 ## Context
 
