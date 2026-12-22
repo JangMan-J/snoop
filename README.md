@@ -127,17 +127,18 @@ To return to the proxy, `snoop envoy off` detaches split DNS but keeps the loopb
 ```text
 MODES
   Capture a command:
-    snoop capture -- <cmd>             Record network traffic through a local proxy.
+    snoop capture -- <cmd>              Record network traffic through a local proxy.
     snoop capture --transport stdio -- <cmd>
-                                        Record child stdin, stdout, and stderr; no proxy.
+                                        Record child stdin, stdout, and stderr;
+                                        no proxy.
     snoop capture --transport both -- <cmd>
                                         Record both under one run ID.
-    snoop capture -- "$SHELL" -i        Record network traffic from a child shell until it exits.
+    snoop capture -- "$SHELL" -i        Record network traffic until the shell exits.
 
   Network capture starts a proxy on :9999 if needed and stops only the proxy
   it started. It works with clients that honor HTTPS_PROXY, WSS_PROXY, or
-  NODE_OPTIONS. Stdio capture preserves child output and parses JSON-RPC
-  with newline or Content-Length framing.
+  NODE_OPTIONS. Stdio capture preserves child output and parses JSON-RPC with
+  newline or Content-Length framing.
 
   Record in the background:
     snoop watch                         Select providers and monitor recordings live.
@@ -148,14 +149,15 @@ MODES
   Optional machine-wide routing:
     snoop envoy on|off|status
   Split DNS routes configured API domains to local Envoy :443, even when
-  recording is off. It can interrupt inference. If requests fail, run
-  `snoop envoy off` to detach split DNS and retry.
+  recording is off. It can interrupt inference. If requests fail, run `snoop
+  envoy off` to detach split DNS and retry.
 
 FILES
-  Log root is $LOG_DIR if set, otherwise ~/.cache/snoop ($XDG_CACHE_HOME/snoop).
-  Network capture uses an allocated port and run ID under the log root.
-  Network-only capture prints the directory. For stdio-only capture, use
-  --log-dir to override the root. Files are named capture_<YYYYmmdd_HHMMSS>.jsonl.
+  Log root is $LOG_DIR if set, otherwise ~/.cache/snoop
+  ($XDG_CACHE_HOME/snoop). Network capture uses an allocated port and run ID
+  under the log root. Network-only capture prints the directory. For
+  stdio-only capture, use --log-dir to override the root. Files are named
+  capture_<YYYYmmdd_HHMMSS>.jsonl.
 
   capture (network): <root>/<allocated-port>/<run-id>/capture_*.jsonl
   capture (stdio):   <root>/stdio/<channel>/capture_*.jsonl
@@ -168,12 +170,14 @@ FILES
   response.body_preview, response.body_ref.
 
   Sidecars live in <root>/sidecars (or <root>/watch/sidecars for watch):
-    body      <sha256>.json (request.body_ref), <sha256>.body (response.body_ref)
+    body      <sha256>.json (request.body_ref),
+              <sha256>.body (response.body_ref)
     http-raw  <sha256>.http.body
-    ws-raw    <exchange_id>.ws.jsonl, <sha256>.ws-payload, <sha256>.ws-frame-tail
+    ws-raw    <exchange_id>.ws.jsonl, <sha256>.ws-payload,
+              <sha256>.ws-frame-tail
     stdio-raw <session_id>.stdio.jsonl, <sha256>.stdio-payload
-  --targets full (default) writes all four; redacted keeps body only;
-  shape and minimal write none. (/tmp/snoop-bodies is legacy lookup only.)
+  --targets full (default) writes all four; redacted keeps body only; shape
+  and minimal write none. (/tmp/snoop-bodies is legacy lookup only.)
 
   Open recordings with `snoop live`. Read or compare saved captures with:
     snoop tool-contract <capture.jsonl>

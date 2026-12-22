@@ -1,5 +1,5 @@
 //! Regression and conformance tests for December 2026 harness formats and CLI surface:
-//! - CLI `--help` visibility for `stub`, `replay`, `providers`, `parity`, `map`, `test`
+//! - CLI `--help` visibility for `stub`, `replay`, `parity`, `map`, `test`; `providers` stays hidden but reachable
 //! - Kimi 2.10, Claude 2.1.350, Codex 0.178, Agy 1.5.32, Muse 1.5.0, Grok 2.0.21 Unified
 //! - `/instructions`, namespaced tools (`type: "namespace"`), and Codex `/input[].additional_tools`
 //! - Grok `api2.cursor.sh` ConnectRPC capture host + envelope response preview
@@ -57,7 +57,6 @@ fn cli_help_exposes_user_facing_tools_and_keeps_internal_daemons_hidden() {
         "map",
         "replay",
         "stub",
-        "providers",
         "db",
         "help",
     ] {
@@ -76,6 +75,26 @@ fn cli_help_exposes_user_facing_tools_and_keeps_internal_daemons_hidden() {
             .lines()
             .any(|line| line.trim_start().starts_with("daemon ")),
         "internal `daemon` entrypoint should stay hidden:\n{stdout}"
+    );
+
+    // `providers` is a manifest-maintenance command: hidden from the main
+    // help, but still invocable (docs/provider-sync.md and the agent skill
+    // rely on `snoop providers sync --check`).
+    assert!(
+        !stdout.lines().any(|line| {
+            let trimmed = line.trim_start();
+            trimmed.starts_with("providers")
+                && trimmed["providers".len()..].starts_with(char::is_whitespace)
+        }),
+        "`providers` should stay out of `snoop --help`:\n{stdout}"
+    );
+    let providers_help = Command::new(bin)
+        .args(["providers", "--help"])
+        .output()
+        .expect("run snoop providers --help");
+    assert!(
+        providers_help.status.success(),
+        "hidden `providers` command should still work"
     );
 
     let export_help = Command::new(bin)
