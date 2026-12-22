@@ -1,24 +1,21 @@
-//! Interactive picker for `snoop watch`.
-//!
-//! `Picker` is the pure model (rows, cursor, selection, key handling) and is
-//! unit-tested; `run` draws it with crossterm and applies the outcome.
+//! Live recording status and provider selection for `snoop watch`.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::collections::BTreeSet;
 
-use crate::watch::{Candidate, RecordingFeedback, WatchState};
+use crate::watch::{Candidate, RecordingFeedback, WatchEndpoint, WatchState};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
     /// Keep running.
     Continue,
-    /// Write the selection (empty selection = disable all) and exit.
+    /// Apply the selection (empty selection = disable all).
     Apply,
     /// Restart the countdown now (selection is applied too).
     ResetTimer,
-    /// Disable every endpoint now and exit.
+    /// Disable every endpoint now.
     DisableAll,
-    /// Exit without changing anything.
+    /// Exit without applying pending changes.
     Quit,
 }
 
@@ -98,12 +95,23 @@ impl Picker {
         Outcome::Continue
     }
 
+    fn selection_line(&self, saved: &BTreeSet<String>) -> String {
+        let total = self.selected.len();
+        let added = self.selected.difference(saved).count();
+        let removed = saved.difference(&self.selected).count();
+        if added == 0 && removed == 0 {
+            format!("snoop watch  ·  {total} selected")
+        } else {
+            format!("snoop watch  ·  {total} selected  ·  pending +{added}/-{removed}")
+        }
+    }
+
     /// Endpoints for the current selection, in row order.
-    pub fn endpoints(&self) -> Vec<crate::watch::WatchEndpoint> {
+    pub fn endpoints(&self) -> Vec<WatchEndpoint> {
         self.rows
             .iter()
             .filter(|r| self.selected.contains(&r.provider))
-            .map(|r| crate::watch::WatchEndpoint {
+            .map(|r| WatchEndpoint {
                 provider: r.provider.clone(),
                 hosts: r.hosts.clone(),
             })
@@ -116,6 +124,7 @@ pub struct PickerStatus {
     saved: BTreeSet<String>,
     active: bool,
     feedback: RecordingFeedback,
+    capture_glob: String,
 }
 
 impl PickerStatus {
@@ -124,6 +133,7 @@ impl PickerStatus {
         hours: u64,
         now: chrono::DateTime<chrono::Utc>,
         feedback: RecordingFeedback,
+        capture_glob: String,
     ) -> Self {
         let next_window = if hours == 0 {
             "no limit".into()
@@ -138,15 +148,18 @@ impl PickerStatus {
             saved: state.providers(),
             active: state.is_active(now),
             feedback,
+            capture_glob,
         }
     }
 }
 
-/// Draw the pending selection alongside the periodically refreshed saved state.
+/// Preview selection changes immediately; apply only on an explicit action.
+/// The screen stays open after applying so the recorder can be observed live.
 pub fn run(
     picker: &mut Picker,
     mut read_status: impl FnMut() -> anyhow::Result<PickerStatus>,
-) -> anyhow::Result<Outcome> {
+    mut apply: impl FnMut(Vec<WatchEndpoint>, bool) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
     use crossterm::{
         cursor,
         event::{self, Event},
@@ -175,9 +188,14 @@ pub fn run(
     let _guard = Guard;
 
     let mut scroll_top = 0usize;
+    let mut action_note = None;
     loop {
         if Instant::now() >= next_check {
-            status = read_status()?;
+            let fresh = read_status()?;
+            if picker.selected == status.saved {
+                picker.selected.clone_from(&fresh.saved);
+            }
+            status = fresh;
             next_check = Instant::now() + tick;
         }
         let (cols, rows_avail) = terminal::size().unwrap_or((120, 40));
@@ -212,21 +230,32 @@ pub fn run(
             Ok(())
         };
 
-        let title = if picker.selected != status.saved {
-            "snoop watch  (unsaved changes)"
-        } else {
-            "snoop watch"
-        };
-        put_row(&mut out, &mut line, title, true)?;
-        put_row(&mut out, &mut line, &status.timer, false)?;
         put_row(
             &mut out,
             &mut line,
-            &format!("Saved: {}", status.feedback.route.description()),
-            false,
+            &picker.selection_line(&status.saved),
+            true,
         )?;
-        if max_rows >= 12 {
-            if status.active {
+        put_row(&mut out, &mut line, &status.timer, false)?;
+        let saved_line = format!(
+            "Saved: {} · {}",
+            status.saved.len(),
+            status.feedback.route.description()
+        );
+        // On a six-line terminal reserve one line for the list and two for keys.
+        let recorder_line = if max_rows < 7 {
+            action_note
+                .as_deref()
+                .filter(|note: &&str| note.starts_with("Could not"))
+                .unwrap_or(&saved_line)
+        } else {
+            &saved_line
+        };
+        put_row(&mut out, &mut line, recorder_line, false)?;
+        if max_rows >= 7 {
+            if let Some(note) = action_note.as_deref() {
+                put_row(&mut out, &mut line, note, false)?;
+            } else if max_rows >= 12 && status.active {
                 put_row(
                     &mut out,
                     &mut line,
@@ -234,6 +263,14 @@ pub fn run(
                     false,
                 )?;
             }
+        }
+        if max_rows >= 12 {
+            put_row(
+                &mut out,
+                &mut line,
+                &format!("Files: {}", status.capture_glob),
+                false,
+            )?;
             put_row(&mut out, &mut line, "", false)?;
         }
 
@@ -325,10 +362,35 @@ pub fn run(
             if key.kind != crossterm::event::KeyEventKind::Press {
                 continue;
             }
-            match picker.handle(key) {
-                Outcome::Continue => {}
-                other => return Ok(other),
-            }
+            let (endpoints, reset) = match picker.handle(key) {
+                Outcome::Continue => {
+                    if matches!(key.code, KeyCode::Char(' ' | 'a')) {
+                        action_note = None;
+                    }
+                    continue;
+                }
+                Outcome::Quit => return Ok(()),
+                Outcome::Apply => (picker.endpoints(), false),
+                Outcome::ResetTimer => (picker.endpoints(), true),
+                Outcome::DisableAll => (Vec::new(), false),
+            };
+            let note = if endpoints.is_empty() {
+                "Recording stopped"
+            } else if reset {
+                "Selection applied; timer reset"
+            } else {
+                "Selection applied"
+            };
+            let result = apply(endpoints, reset);
+            status = read_status()?;
+            next_check = Instant::now() + tick;
+            action_note = Some(match result {
+                Ok(()) => {
+                    picker.selected.clone_from(&status.saved);
+                    note.into()
+                }
+                Err(err) => format!("Could not finish applying: {err:#}"),
+            });
         }
     }
 }
@@ -355,12 +417,21 @@ mod tests {
         let watched: BTreeSet<String> = ["b".to_string()].into();
         let mut p = Picker::new(vec![cand("a"), cand("b"), cand("c")], &watched);
         assert_eq!(p.selected, watched);
+        assert!(!p.selection_line(&watched).contains("pending"));
         assert_eq!(p.handle(key(KeyCode::Char(' '))), Outcome::Continue);
         assert!(p.selected.contains("a"));
+        assert!(
+            p.selection_line(&watched)
+                .contains("2 selected  ·  pending +1/-0")
+        );
         p.handle(key(KeyCode::Down));
         p.handle(key(KeyCode::Char(' ')));
         assert!(!p.selected.contains("b"));
         assert_ne!(p.selected, watched);
+        assert!(
+            p.selection_line(&watched)
+                .contains("1 selected  ·  pending +1/-1")
+        );
         let eps: Vec<_> = p.endpoints().into_iter().map(|e| e.provider).collect();
         assert_eq!(eps, ["a"]);
     }

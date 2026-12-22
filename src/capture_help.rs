@@ -32,9 +32,9 @@ pub const LAYOUT_RULES: &str = r#"MODES
   with newline or Content-Length framing.
 
   Record in the background:
-    snoop watch                         Pick providers to record.
+    snoop watch                         Select providers and monitor recordings live.
     snoop watch off                     Stop background recording.
-    snoop watch status                  Show the timer, recent recordings, and capture paths.
+    snoop watch --json                  Print a read-only status snapshot.
   Watch uses the :9990 local proxy when Envoy is off.
 
   Optional machine-wide routing:
@@ -129,12 +129,8 @@ fn nest_watch(mut sub: clap::Command, name: &str, after: &str) -> clap::Command 
     if name != "watch" {
         return sub;
     }
-    for nested in ["status", "on"] {
-        if sub.find_subcommand(nested).is_none() {
-            continue;
-        }
-        let after = after.to_string();
-        sub = sub.mut_subcommand(nested, |child| child.after_help(after));
+    if sub.find_subcommand("on").is_some() {
+        sub = sub.mut_subcommand("on", |child| child.after_help(after.to_string()));
     }
     sub
 }
@@ -302,38 +298,6 @@ fn join_pointers(pointers: &[String]) -> String {
     }
 }
 
-pub fn render_capture_status(dir: &str, recorded: bool, infos: &[EndpointCaptureInfo]) -> String {
-    let note = if recorded {
-        String::new()
-    } else {
-        " (watch.json has no log_dir yet; the watch daemon writes this path)".to_string()
-    };
-    let sidecars = CaptureSink::sidecar_dir_for(dir);
-    let mut out = format!("captures {dir}{note}\nsidecars {}\n", sidecars.display());
-    if infos.is_empty() {
-        out.push_str("endpoints (none watched)\n");
-        return out;
-    }
-    for info in infos {
-        out.push_str(&format!(
-            "endpoint {}\n  hosts    {}\n  files    {}\n  filter   {}\n  manifest {}\n  request  {}\n  system   {}\n  tools    {}\n  response {}\n",
-            info.provider,
-            info.hosts.join(", "),
-            info.glob,
-            info.filter,
-            match &info.manifest_id {
-                Some(id) => format!("{id} ({})", info.attribution),
-                None => info.attribution.clone(),
-            },
-            info.request_shape,
-            info.system_prompt,
-            info.tools,
-            info.transport,
-        ));
-    }
-    out
-}
-
 pub fn capture_status_json(
     dir: &str,
     port: u16,
@@ -407,11 +371,7 @@ mod tests {
     fn install_puts_the_root_on_the_named_commands() {
         let mut cmd = clap::Command::new("snoop")
             .subcommand(clap::Command::new("capture"))
-            .subcommand(
-                clap::Command::new("watch")
-                    .subcommand(clap::Command::new("status"))
-                    .subcommand(clap::Command::new("on")),
-            );
+            .subcommand(clap::Command::new("watch").subcommand(clap::Command::new("on")));
         let root = "/tmp/snoop-help-install";
         install(&mut cmd, root);
         for name in ["capture", "watch"] {
@@ -419,12 +379,12 @@ mod tests {
             let after = sub.get_after_help().unwrap().to_string();
             assert!(after.contains(root), "{name} help missing {root}");
         }
-        let status = cmd
+        let on = cmd
             .find_subcommand("watch")
             .unwrap()
-            .find_subcommand("status")
+            .find_subcommand("on")
             .unwrap();
-        assert!(status.get_after_help().unwrap().to_string().contains(root));
+        assert!(on.get_after_help().unwrap().to_string().contains(root));
     }
 
     #[test]
@@ -458,12 +418,6 @@ mod tests {
         assert!(info.transport.contains("WebSocket"));
         assert_eq!(info.glob, format!("{dir}/9990/*/capture_*.jsonl"));
         assert_eq!(info.filter, "request.target_host");
-
-        let text = render_capture_status(dir, false, &infos);
-        assert!(text.contains(dir));
-        assert!(text.contains(&info.glob));
-        assert!(text.contains("google_cloudcode"));
-        assert!(text.contains("request.target_host"));
 
         let json = capture_status_json(dir, 9990, false, &infos);
         assert_eq!(json["dir"], dir);

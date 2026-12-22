@@ -23,4 +23,4 @@ systemctl --user daemon-reload
 systemctl --user enable --now snoop-watch.socket
 echo "Installed. The daemon starts on first connection to 127.0.0.1:9990."
 echo "Shells already open do not see the new environment; new sessions do."
-echo "Choose endpoints with: snoop watch    Check state: snoop watch status"
+echo "Choose endpoints and monitor recording with: snoop watch"

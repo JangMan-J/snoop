@@ -25,11 +25,11 @@ snoop capture --transport both -- <command> [args...]
 
 ```bash
 snoop watch on <provider...>
-snoop watch status --json
+snoop watch --json
 snoop watch off [provider...]
 ```
 
-The picker shows the recording timer. `Enter` applies the selection; `r` applies and resets the timer. The picker and `watch status` report recent saved exchanges by watched host separately from recorder availability. Verify with a real client request and `snoop live`; an idle recorder alone proves neither successful routing nor failure.
+`snoop watch` shows the recording timer, active route, capture paths, and recent saved exchanges live. Toggling a provider only previews a change. `Enter` applies it and keeps the screen open; `r` also resets the timer. `snoop watch --json` provides a read-only snapshot for scripts. Verify with a real client request and `snoop live`; an idle recorder alone proves neither successful routing nor failure.
 
 Watch uses the local proxy when Envoy is off. If Envoy is on, split DNS routes configured API hosts through Envoy even when recording is off. Read watched traffic under `watch/443/`, or use `snoop envoy off` to detach split DNS before a command-scoped network capture. Stop background recording with `snoop watch off`; that leaves Envoy routing alone.
 

@@ -103,9 +103,9 @@ jq -c 'select(.stream) | [.sequence, .stream, .wire.digest.len]' \
 
 ### 确认后台采集是否生效
 
-`snoop watch` 显示计时器和当前录制状态。按 `Enter` 应用选择，或按 `r` 应用选择并重置计时器。默认时长为 24 小时；使用 `snoop watch --hours 0` 可让新的录制窗口不受时长限制。
+`snoop watch` 在同一界面实时显示计时器、所选服务、采集路由和文件位置。按空格预览变更；按 `Enter` 应用选择并留在界面中；按 `r` 还会重置计时器。脚本可用 `snoop watch --json` 获取只读状态。默认时长为 24 小时；使用 `snoop watch --hours 0` 可让新的录制窗口不受时长限制。
 
-录制服务在运行，不代表客户端流量已经经过它。用客户端发起一次请求，然后查看对应服务旁边是否出现 `recorded` 时间，也可以运行 `snoop watch status`。Snoop 只检查当前窗口内已保存的目标主机请求，不会发送探测请求。即使上游返回错误，记录仍能证明采集生效，但不能证明推理成功。
+录制服务在运行，不代表客户端流量已经经过它。用客户端发起一次请求，然后查看对应服务旁边是否出现 `recorded` 时间。Snoop 只检查当前窗口内已保存的目标主机请求，不会发送探测请求。即使上游返回错误，记录仍能证明采集生效，但不能证明推理成功。
 
 ### 找不到网络请求时
 
@@ -138,9 +138,9 @@ MODES
   with newline or Content-Length framing.
 
   Record in the background:
-    snoop watch                         Pick providers to record.
+    snoop watch                         Select providers and monitor recordings live.
     snoop watch off                     Stop background recording.
-    snoop watch status                  Show the timer, recent recordings, and capture paths.
+    snoop watch --json                  Print a read-only status snapshot.
   Watch uses the :9990 local proxy when Envoy is off.
 
   Optional machine-wide routing:

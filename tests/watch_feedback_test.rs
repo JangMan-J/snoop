@@ -27,7 +27,7 @@ fn append(dir: &Path, port: u16, host: &str, timestamp: chrono::DateTime<Utc>) {
 }
 
 #[test]
-fn watch_status_reports_only_matching_exchanges_in_the_current_window_and_route() {
+fn watch_json_reports_only_matching_exchanges_in_the_current_window_and_route() {
     let home = tempfile::tempdir().unwrap();
     let path = home.path().join("watch.json");
     let logs = home.path().join("watch-logs");
@@ -53,7 +53,7 @@ fn watch_status_reports_only_matching_exchanges_in_the_current_window_and_route(
     append(&logs, state.port, "unrelated.example", now);
     let status = || {
         let output = Command::new(env!("CARGO_BIN_EXE_snoop"))
-            .args(["watch", "status", "--json"])
+            .args(["watch", "--json"])
             .env("HOME", home.path())
             .env("SNOOP_WATCH_FILE", &path)
             .env_remove("DBUS_SESSION_BUS_ADDRESS")
@@ -63,7 +63,10 @@ fn watch_status_reports_only_matching_exchanges_in_the_current_window_and_route(
         assert!(output.status.success(), "{:?}", output);
         serde_json::from_slice::<Value>(&output.stdout).unwrap()
     };
+    let saved = std::fs::read(&path).unwrap();
     let result = status();
+    assert_eq!(std::fs::read(&path).unwrap(), saved);
+    assert_eq!(result["captures"]["dir"], logs.to_str().unwrap());
     assert_eq!(
         result["recording"]["last_exchanges"]["seen"]["host"],
         "api.example"
@@ -79,4 +82,14 @@ fn watch_status_reports_only_matching_exchanges_in_the_current_window_and_route(
         status()["recording"]["last_exchanges"],
         serde_json::json!({})
     );
+}
+
+#[test]
+fn watch_status_is_not_a_separate_command() {
+    let output = Command::new(env!("CARGO_BIN_EXE_snoop"))
+        .args(["watch", "status"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("unrecognized subcommand 'status'"));
 }

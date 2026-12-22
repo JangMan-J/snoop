@@ -10,4 +10,4 @@ The systemd user socket listens on `127.0.0.1:9990`. The first connection starts
 
 Prereqs: release binary at `~/.local/bin/snoop` (`scripts/gate.sh`) and
 `~/.snoop/` CA and hook (created by network capture or `snoop watch`).
-The watch window defaults to 24 hours. `snoop watch status` shows the active window, providers and capture paths. See [capture modes](../README.md) for the difference between proxy and Envoy routing.
+The watch window defaults to 24 hours. `snoop watch` shows the active window, providers, and capture paths live. For scripts, `snoop watch --json` prints a read-only snapshot. See [capture modes](../README.md) for the difference between proxy and Envoy routing.
