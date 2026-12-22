@@ -1,8 +1,8 @@
 # snoop — domain vocabulary
 
-The words this repository uses, with the thing each one names and the words to avoid in its place. Grounded in `src/`, `providers/`, `AGENTS.md`, and `docs/adr/`. Where two terms are routinely confused, the entry says how to tell them apart.
+The words this repository uses, with the thing each one names and the words to avoid in its place. Grounded in `src/`, `providers/`, and `docs/adr/`. Where two terms are routinely confused, the entry says how to tell them apart.
 
-See `docs/README.md` for the map of documents, and `AGENTS.md` for working rules.
+See `docs/README.md` for the map of documents.
 
 ## The wire
 
