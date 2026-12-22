@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-label="snoop — LLM packet inspector. HTTP, SSE, WebSocket and stdio, captured lossless.">
 <title>snoop — LLM packet inspector. HTTP, SSE, WebSocket and stdio, captured lossless.</title>
-<desc>A tap clamp on a wire diverts a copy of each packet into a sage sidecar chip.</desc>
+<desc>A pincer lifts a copy from a tapped stream; the original flows on untouched.</desc>
 <style>
 .bg{fill:#10151d}.fg{fill:#e9ece9}.mid{fill:#cdd4db}.muted{fill:#99a5b1}.hot{fill:#90bfae}
 .wire{fill:none;stroke:#53667c;stroke-width:3}
@@ -16,6 +16,15 @@
 <pattern id="texture" width="16" height="16" patternUnits="userSpaceOnUse">
   <circle cx="8" cy="8" r="1" fill="#222c39"/>
 </pattern>
+<linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+  <stop stop-color="#5b7189"/><stop offset="1" stop-color="#2b3849"/>
+</linearGradient>
+<linearGradient id="copper" x1="0" y1="0" x2="0" y2="1">
+  <stop stop-color="#e0c79c"/><stop offset="1" stop-color="#a8814f"/>
+</linearGradient>
+<linearGradient id="sage" x1="0" y1="0" x2="0" y2="1">
+  <stop stop-color="#9fd3ba"/><stop offset="1" stop-color="#4d7a6a"/>
+</linearGradient>
 </defs>
 <rect class="bg" width="1280" height="320"/>
 <rect width="1280" height="320" fill="url(#texture)"/>
@@ -28,26 +37,38 @@
 <text class="sans mid" x="96" y="210" font-size="33" font-weight="600">LLM packet inspector</text>
 <text class="sans muted" x="96" y="254" font-size="23">HTTP · SSE · WebSocket · stdio, captured lossless.</text>
 
-<!-- motif: tapped wire -->
+<!-- motif: the tap -->
 <g>
-  <!-- request wire -->
-  <line class="wire" x1="830" y1="96" x2="1210" y2="96"/>
-  <!-- response wire -->
-  <line class="wire" x1="830" y1="224" x2="1210" y2="224"/>
-  <!-- packets on request wire -->
-  <rect class="pkt" x="852" y="84" width="26" height="24" rx="4"/>
-  <rect class="pkt" x="890" y="84" width="26" height="24" rx="4"/>
-  <rect class="pkthot" x="928" y="84" width="26" height="24" rx="4"/>
-  <!-- packets on response wire -->
-  <rect class="pkt" x="1090" y="212" width="26" height="24" rx="4"/>
-  <rect class="pkthot" x="1128" y="212" width="26" height="24" rx="4"/>
-  <rect class="pkt" x="1166" y="212" width="26" height="24" rx="4"/>
-  <!-- tap clamp jaw around the request wire -->
-  <rect x="996" y="70" width="52" height="52" rx="9" fill="#283649" stroke="#8293a7" stroke-width="2"/>
-  <circle cx="1022" cy="96" r="5" fill="#90bfae"/>
-  <!-- diverted copy drops to sidecar chip -->
-  <line class="drop" x1="1022" y1="122" x2="1022" y2="158"/>
-  <rect class="chip" x="940" y="158" width="164" height="36" rx="8"/>
-  <text class="mono" x="1022" y="182" font-size="17" fill="#d6efe2" text-anchor="middle">9f2c…41ab</text>
+  <!-- echo arcs around the tap node -->
+  <path d="M962 66 A52 52 0 0 1 1058 60" fill="none" stroke="#53667c" stroke-width="1.5" opacity="0.5"/>
+  <path d="M948 56 A70 70 0 0 1 1072 48" fill="none" stroke="#90bfae" stroke-width="1.2" opacity="0.3"/>
+  <!-- request stream -->
+  <path d="M822 96 C900 76, 940 116, 1010 98 C1080 80, 1130 104, 1218 90" fill="none" stroke="url(#steel)" stroke-width="3.5"/>
+  <!-- signal riding the stream -->
+  <path d="M876 98 q7 -12 14 0 t14 0 t14 0 t14 0 t14 0 t14 0" fill="none" stroke="#90bfae" stroke-width="2"/>
+  <!-- tap node: cutaway rings -->
+  <circle cx="1010" cy="98" r="26" fill="none" stroke="#90bfae" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.6"/>
+  <circle cx="1010" cy="98" r="16" fill="url(#steel)" stroke="#8293a7" stroke-width="1.5"/>
+  <circle cx="1010" cy="98" r="10.5" fill="url(#copper)"/>
+  <circle cx="1010" cy="98" r="5" fill="url(#sage)"/>
+  <!-- lifted copy: sage disc in pincer jaws -->
+  <g transform="rotate(-10 1108 52)">
+    <ellipse cx="1108" cy="52" rx="36" ry="13" fill="url(#sage)" stroke="#b4d6c7" stroke-width="1.5"/>
+    <ellipse cx="1108" cy="52" rx="24" ry="8" fill="none" stroke="#2c4a40" stroke-width="1.2" opacity="0.65"/>
+    <ellipse cx="1108" cy="52" rx="6" ry="2.6" fill="#2c4a40"/>
+  </g>
+  <path d="M1218 22 C1192 24, 1168 32, 1142 47" fill="none" stroke="url(#steel)" stroke-width="5" stroke-linecap="round"/>
+  <path d="M1218 52 C1198 51, 1172 52, 1144 56" fill="none" stroke="url(#steel)" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="1142" cy="47" r="3.5" fill="#8293a7"/>
+  <circle cx="1144" cy="56" r="3.5" fill="#8293a7"/>
+  <!-- the copy, tagged by digest -->
+  <line x1="1082" y1="62" x2="1062" y2="150" stroke="#90bfae" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.8"/>
+  <rect class="chip" x="1002" y="150" width="124" height="30" rx="7"/>
+  <text class="mono" x="1064" y="170" font-size="15" fill="#d6efe2" text-anchor="middle">9f2c…41ab</text>
+  <!-- response stream, undisturbed -->
+  <path d="M822 232 C920 218, 1000 244, 1100 230 C1150 224, 1180 230, 1218 228" fill="none" stroke="url(#steel)" stroke-width="3" opacity="0.85"/>
+  <circle cx="918" cy="227" r="7" fill="none" stroke="#8293a7" stroke-width="2"/>
+  <circle cx="958" cy="231" r="7" fill="none" stroke="#8293a7" stroke-width="2"/>
+  <circle cx="1092" cy="231" r="4" fill="#90bfae"/>
 </g>
 </svg>
