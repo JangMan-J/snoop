@@ -2,6 +2,7 @@
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::collections::BTreeSet;
+use unicode_width::UnicodeWidthStr;
 
 use crate::watch::{Candidate, RecordingFeedback, WatchEndpoint, WatchState};
 
@@ -153,6 +154,98 @@ impl PickerStatus {
     }
 }
 
+const ROW_PREFIX: usize = 6;
+const COLUMN_GAP: usize = 2;
+
+struct ProviderColumns {
+    provider: usize,
+    status: usize,
+    hosts: usize,
+}
+
+impl ProviderColumns {
+    fn new(cols: usize) -> Self {
+        const STATUS: usize = 24;
+        const PROVIDER: usize = 26;
+        let available = cols.saturating_sub(ROW_PREFIX);
+        if available >= 16 + STATUS + 2 * COLUMN_GAP + 12 {
+            let provider = PROVIDER.min(available - STATUS - 2 * COLUMN_GAP - 12);
+            Self {
+                provider,
+                status: STATUS,
+                hosts: available - provider - STATUS - 2 * COLUMN_GAP,
+            }
+        } else if available >= 10 + COLUMN_GAP + 16 {
+            let status = STATUS.min(available - COLUMN_GAP - 10);
+            Self {
+                provider: PROVIDER.min(available - COLUMN_GAP - status),
+                status,
+                hosts: 0,
+            }
+        } else {
+            Self {
+                provider: available,
+                status: 0,
+                hosts: 0,
+            }
+        }
+    }
+
+    fn row(&self, prefix: &str, provider: &str, status: &str, hosts: &str) -> String {
+        let mut line = format!("{prefix}{}", column(provider, self.provider));
+        for (text, width) in [(status, self.status), (hosts, self.hosts)] {
+            if width > 0 {
+                line.push_str("  ");
+                line.push_str(&column(text, width));
+            }
+        }
+        line
+    }
+}
+
+/// Clip by terminal cells rather than bytes or scalar count. Clean before
+/// measuring so text from provider configs cannot insert terminal controls.
+fn clip(text: &str, width: usize) -> String {
+    if width == 0 {
+        return String::new();
+    }
+    let text: String = text.chars().filter(|c| !c.is_control()).collect();
+    if text.width() <= width {
+        return text;
+    }
+    let available = width - 1;
+    let end = text
+        .char_indices()
+        .map(|(idx, _)| idx)
+        .take_while(|&end| text[..end].width() <= available)
+        .last()
+        .unwrap_or(0);
+    format!("{}…", &text[..end])
+}
+
+fn column(text: &str, width: usize) -> String {
+    let mut value = clip(text, width);
+    value.extend(std::iter::repeat_n(
+        ' ',
+        width.saturating_sub(value.width()),
+    ));
+    value
+}
+
+fn row_status(
+    saved: bool,
+    selected: bool,
+    provider: &Candidate,
+    feedback: &RecordingFeedback,
+) -> String {
+    match (saved, selected) {
+        (true, true) => feedback.provider_status(&provider.provider),
+        (true, false) => "Remove on apply".into(),
+        (false, true) => "Add on apply".into(),
+        (false, false) => provider.auth.clone(),
+    }
+}
+
 /// Preview selection changes immediately; apply only on an explicit action.
 /// Returns whether a change was applied so the caller can print a receipt.
 pub fn run(
@@ -201,6 +294,7 @@ pub fn run(
         let (cols, rows_avail) = terminal::size().unwrap_or((120, 40));
         let max_cols = cols as usize;
         let max_rows = rows_avail as usize;
+        let columns = ProviderColumns::new(max_cols);
 
         queue!(out, cursor::MoveTo(0, 0), terminal::Clear(ClearType::All))?;
         let mut line = 0usize;
@@ -212,11 +306,7 @@ pub fn run(
             if *line >= max_rows {
                 return Ok(());
             }
-            let clipped: String = text
-                .chars()
-                .filter(|c| !c.is_control())
-                .take(max_cols)
-                .collect();
+            let clipped = clip(text, max_cols);
             queue!(out, cursor::MoveTo(0, *line as u16))?;
             if bold {
                 queue!(out, SetAttribute(Attribute::Bold))?;
@@ -266,7 +356,10 @@ pub fn run(
                 &format!("Files: {}", status.capture_glob),
                 false,
             )?;
-            put_row(&mut out, &mut line, "", false)?;
+            if !picker.rows.is_empty() {
+                let heading = columns.row("      ", "Provider", "Status", "Hosts");
+                put_row(&mut out, &mut line, &heading, true)?;
+            }
         }
 
         // Reserve two lines for keys even when the terminal is short.
@@ -303,17 +396,12 @@ pub fn run(
                 let saved = status.saved.contains(&row.provider);
                 let mark = if selected { "[x]" } else { "[ ]" };
                 let pointer = if idx == picker.cursor { ">" } else { " " };
-                let activity = match (saved, selected) {
-                    (true, true) => status.feedback.provider_status(&row.provider),
-                    (true, false) => "pending stop".to_string(),
-                    (false, true) => "pending start".to_string(),
-                    (false, false) => row.auth.clone(),
-                };
-                let text = format!(
-                    "{pointer} {mark} {:<23} {:<24} {}",
-                    row.provider,
-                    activity,
-                    row.hosts.join(", ")
+                let activity = row_status(saved, selected, row, &status.feedback);
+                let text = columns.row(
+                    &format!("{pointer} {mark} "),
+                    &row.provider,
+                    &activity,
+                    &row.hosts.join(", "),
                 );
                 put_row(&mut out, &mut line, &text, idx == picker.cursor)?;
             }
@@ -334,7 +422,12 @@ pub fn run(
             }
         }
         if max_rows >= 12 {
-            put_row(&mut out, &mut line, "", false)?;
+            let detail = picker.rows.get(picker.cursor).and_then(|row| {
+                let hosts = row.hosts.join(", ");
+                (row.provider.width() > columns.provider || hosts.width() > columns.hosts)
+                    .then(|| format!("  {} · {hosts}", row.provider))
+            });
+            put_row(&mut out, &mut line, detail.as_deref().unwrap_or(""), false)?;
         }
         put_row(
             &mut out,
@@ -396,6 +489,46 @@ mod tests {
 
     fn key(c: KeyCode) -> KeyEvent {
         KeyEvent::new(c, KeyModifiers::NONE)
+    }
+
+    #[test]
+    fn provider_columns_stay_aligned_for_long_and_wide_text() {
+        for width in [80, 120] {
+            let columns = ProviderColumns::new(width);
+            let wide = "界".repeat(30);
+            let long_host = "api.very-long-host.example.test".repeat(6);
+            let first = columns.row("  [x] ", &wide, "watching", &long_host);
+            let second = columns.row("  [ ] ", "demo", "watching", &long_host);
+            let status_start = ROW_PREFIX + columns.provider + COLUMN_GAP;
+            let host_start = status_start + columns.status + COLUMN_GAP;
+            for row in [&first, &second] {
+                assert_eq!(row.width(), width);
+                assert_eq!(row[..row.find("watching").unwrap()].width(), status_start);
+                assert_eq!(row[..row.find("api.").unwrap()].width(), host_start);
+                assert!(row.ends_with('…'));
+            }
+            assert!(first[..first.find("watching").unwrap()].contains('…'));
+            let long_status =
+                columns.row("  [x] ", "demo", "status".repeat(10).as_str(), "api.test");
+            assert_eq!(
+                long_status[..long_status.find("api.test").unwrap()].width(),
+                host_start
+            );
+            assert_eq!(long_status.width(), width);
+        }
+        assert_eq!(clip("abc\u{1b}def", 4), "abc…");
+    }
+
+    #[test]
+    fn row_status_distinguishes_saved_changes_from_current_recording() {
+        let row = cand("demo");
+        let feedback = RecordingFeedback {
+            route: crate::watch::RecordingRoute::ProxyListening,
+            last_exchanges: Default::default(),
+        };
+        assert_eq!(row_status(true, false, &row, &feedback), "Remove on apply");
+        assert_eq!(row_status(false, true, &row, &feedback), "Add on apply");
+        assert_eq!(row_status(true, true, &row, &feedback), "watching");
     }
 
     #[test]
