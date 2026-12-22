@@ -60,8 +60,8 @@ jq -c '[.channel, .request.path, .stdio.rpc_id]' "$logs"/stdio/demo/capture_*.js
 | `snoop parity <client.jsonl> <first-party.jsonl>` | 对比当前客户端与服务商官方客户端的请求，查看哪些项目因数据不足而无法判断。 |
 | `snoop db import <capture.jsonl>` | 将采集记录导入 SQLite，供 `snoop db query` 查询。请保留原文件，以便查阅原始数据。 |
 | `snoop db export-contract --capture <capture.jsonl> --out <export.ndjson>` | 将网络或标准输入输出的交互记录导出为 `snoop.contract.v3` 格式，关联文件另存到 `bytes/` 目录。导出本地模拟数据时加上 `--evidence-class mock-serialization`，以免按默认值 `live-observation` 标为真实观测数据。 |
-| `snoop stub --cassette <capture.jsonl>` | 启动本地模拟服务，返回已录制的响应。默认监听 `127.0.0.1:18400`。采集文件和关联文件需一并保留。 |
-| `snoop replay wire --capture <capture.jsonl> --target-url <url>` | 重新发送录制的 HTTP 请求，可能导致同一操作再次执行。请将目标地址设为自己控制的本地测试服务。 |
+| `snoop stub --cassette <capture.jsonl>` | 启动本地模拟服务，返回已记录的响应。默认监听 `127.0.0.1:18400`。采集文件和关联文件需一并保留。 |
+| `snoop replay wire --capture <capture.jsonl> --target-url <url>` | 重新发送已记录的 HTTP 请求，可能导致同一操作再次执行。请将目标地址设为自己控制的本地测试服务。 |
 
 要查看刚才的 ping 请求和响应各占多少字节，不必重发请求。在同一个终端里读取原始日志即可：
 
@@ -91,9 +91,9 @@ jq -c 'select(.stream) | [.sequence, .stream, .wire.digest.len]' \
 
 ### 选择要保留的数据
 
-新建采集任务时，命令行选项 `--targets` 优先于环境变量 `SNOOP_TARGETS`。两者都未设置时，默认使用 `full`，保留正文和原始传输数据。`redacted` 保留脱敏后的正文，不保存原始日志。
+新建采集任务时，命令行选项 `--targets` 优先于环境变量 `SNOOP_TARGETS`。两者都未设置时，默认使用 `full`，保留请求体、响应预览和原始传输数据。`redacted` 保留脱敏后的请求体和响应预览，不保存原始日志。
 
-`shape` 保留正文的结构摘要、过滤后的 HTTP 头和流式响应统计信息。`minimal` 不保留这些信息，但会记录传输信息和部分请求参数。两种预设都不保存正文文件或解析后的正文。对于推理配置，两者都保留数值形式的推理预算，其他设置只保留摘要。对于未识别的参数，`shape` 保留顶层参数名和各参数值的摘要。
+`shape` 保留请求体的结构摘要、过滤后的 HTTP 头和流式响应统计信息。`minimal` 不保留这些信息，但会记录传输信息和部分请求参数。两种预设都不保存请求体或响应预览的文件及解析副本。对于思考类配置，两者都保留数值形式的思考长度上限，其他设置只保留摘要。对于未识别的参数，`shape` 保留顶层参数名和各参数值的摘要。
 
 分享采集记录前，请先检查内容。URL、模型名、工具名等元数据仍可能包含敏感信息。切换预设不会清理已有记录，采集时舍弃的数据也无法在导出时恢复。
 
@@ -103,19 +103,19 @@ jq -c 'select(.stream) | [.sequence, .stream, .wire.digest.len]' \
 
 ### 确认后台采集是否生效
 
-`snoop watch` 在同一界面实时显示计时器、所选服务、采集路由和文件位置。按空格预览变更；按 `Enter` 应用选择并返回命令行；按 `r` 还会重置计时器。脚本可用 `snoop watch --json` 获取只读状态。默认时长为 24 小时；使用 `snoop watch --hours 0` 可让新的录制窗口不受时长限制。
+`snoop watch` 在同一界面实时显示计时器、所选服务、采集路由和文件位置。按空格预览变更；按 `Enter` 应用选择并返回命令行；按 `r` 还会重置计时器。脚本可用 `snoop watch --json` 获取只读状态。默认时长为 24 小时；使用 `snoop watch --hours 0` 可让新的采集窗口不受时长限制。
 
-在代理模式下，`Now listening on …` 表示 Watch 守护进程已在该地址响应。看到提示后再启动客户端；若客户端已经运行，请重新打开。应用选择时也会检查新的 Fish 进程是否导出了监控设置。之后可重新打开 `snoop watch` 查看已保存的记录时间；代理在监听并不代表客户端流量已经经过它。Snoop 只检查当前窗口内已保存的目标主机请求，不会发送探测请求。即使上游返回错误，记录仍能证明采集生效，但不能证明推理成功。
+在代理模式下，`Now listening on …` 表示 Watch 守护进程已在该地址响应。看到提示后再启动客户端；若客户端已经运行，请重新打开。应用选择时也会检查新的 Fish 进程是否导出了采集设置。之后可重新打开 `snoop watch` 查看已保存的记录时间；代理在监听并不代表客户端流量已经经过它。Snoop 只检查当前窗口内已保存的目标主机请求，不会发送探测请求。即使上游返回错误，记录仍能证明采集生效，但不能证明推理成功。
 
 ### 找不到网络请求时
 
 通过代理采集时，先确认客户端会读取 `HTTPS_PROXY` 或 `WSS_PROXY`，或者已通过 `NODE_OPTIONS` 加载 Node.js 钩子。重试前用 `snoop status` 查看路由。如果已启用 Envoy，记录可能在 `watch/443/` 下。流量经过 Envoy 并不代表已经开始记录，还需用 `snoop watch` 选择要采集的模型服务。
 
-**即使没有开启录制，DNS 分流也可能导致推理请求失败。** 配置中的 API 域名在整台机器上都会经过本地 Envoy。如果启用后出现超时、连接错误或证书错误，先运行 `snoop envoy off` 取消 DNS 分流，再重试同一个请求。`snoop watch off` 只停止录制，不会还原 DNS 路由。
+**即使没有开启采集，DNS 分流也可能导致推理请求失败。** 配置中的 API 域名在整台机器上都会经过本地 Envoy。如果启用后出现超时、连接错误或证书错误，先运行 `snoop envoy off` 取消 DNS 分流，再重试同一个请求。`snoop watch off` 只停止采集，不会还原 DNS 路由。
 
 Snoop 会在切换前探测本地 DNS 服务，切换后检查系统解析器。HTTPS 探测请求由 Envoy 直接响应。探测通过并不能证明 Envoy 能连接模型提供商，也不能证明客户端能完成推理。
 
-`snoop envoy on` 需要管理员权限，会修改主机的 DNS 路由和证书信任配置。默认情况下，指定的 API 域名会解析到 `127.0.0.55`，不使用代理设置的进程也会受影响。正在运行的监控任务会自动改用新路由。
+`snoop envoy on` 需要管理员权限，会修改主机的 DNS 路由和证书信任配置。默认情况下，指定的 API 域名会解析到 `127.0.0.55`，不使用代理设置的进程也会受影响。正在运行的后台采集任务会自动改用新路由。
 
 要切回代理模式，用 `snoop envoy off` 取消这些域名的 DNS 分流，保留回环接口上的配置。慎用 `snoop envoy off --clean`：它还会停用 `snoop-dnsmasq` 和 `dnsmasq.service`，移除重定向规则和回环地址，并清除 CA 相关的环境变量设置。它不会从证书信任库中移除该 CA。
 
