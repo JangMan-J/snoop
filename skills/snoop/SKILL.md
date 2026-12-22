@@ -55,6 +55,5 @@ Each line in `capture_*.jsonl` is one JSON exchange (`timestamp`, `channel`, `re
 - **Cross-dialect field mapping:** `snoop correspond <left.jsonl> <right.jsonl>`
 - **Parity & attribution:** `snoop parity <harness.jsonl> <first_party.jsonl>` and `snoop map --control <a.jsonl> --treatment <b.jsonl>`
 - **Replay & local cassette stub:** `snoop replay wire|prompts ...` and `snoop stub --cassette <capture.jsonl>`
-- **Provider manifest sync:** `snoop providers status|sync|explain`
 - **Import & query SQLite:** `snoop db import <capture.jsonl>...`, `snoop db query "SELECT ..."`, `snoop db export-contract --capture <in.jsonl> --out <out.ndjson>`
 - **Full CLI guide:** `snoop help`

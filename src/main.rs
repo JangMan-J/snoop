@@ -133,12 +133,6 @@ pub enum Commands {
         pos_control: Option<String>,
         pos_treatment: Option<String>,
     },
-    /// Inspect and sync provider manifests with the local store
-    #[command(hide = true)]
-    Providers {
-        #[command(subcommand)]
-        action: ProvidersAction,
-    },
     /// Select providers and monitor background recording live
     ///
     /// Uses Envoy when `snoop envoy` is enabled, otherwise the :9990 HTTPS proxy.
@@ -454,33 +448,6 @@ pub enum EnvoyAction {
         /// Routes `<prefix>=<local_port>` for `--ts-https-host` (repeatable, e.g. `/z=8084`, `/=9750`)
         #[arg(long = "ts-route")]
         ts_routes: Vec<String>,
-    },
-}
-
-#[derive(Subcommand, Debug, PartialEq)]
-pub enum ProvidersAction {
-    /// List store providers by how snoop recognizes them, the manifests that
-    /// are manual-only, and the providers it cannot attribute
-    Status {
-        /// Machine-readable output
-        #[arg(long)]
-        json: bool,
-    },
-    /// Write a manifest for each store provider no manifest covers. With
-    /// --check, change nothing and exit 1 when the files have drifted. A
-    /// missing or corrupt store changes nothing and exits 0.
-    Sync {
-        #[arg(long)]
-        check: bool,
-        /// Manifest directory (default ~/.snoop/providers)
-        #[arg(long)]
-        dir: Option<PathBuf>,
-    },
-    /// Which provider attributes a request to HOST and PATH
-    Explain {
-        host: String,
-        #[arg(default_value = "/")]
-        path: String,
     },
 }
 
@@ -1127,76 +1094,6 @@ async fn handle_watch(
         print_watch_applied(&watch::load(&path)?)?;
     }
     Ok(())
-}
-
-fn handle_providers(action: ProvidersAction) -> Result<()> {
-    use snoop::pi_store::PiStore;
-    use snoop::provider_matcher::ProviderRegistry;
-    use snoop::provider_sync as sync;
-
-    match action {
-        ProvidersAction::Status { json } => {
-            let store = PiStore::load_default();
-            let registry = ProviderRegistry::load_manifests_default();
-            let reconciliation = sync::reconcile(&registry, &store);
-            if json {
-                println!("{}", serde_json::to_string_pretty(&reconciliation)?);
-            } else {
-                print!("{}", sync::render_status(&store, &reconciliation));
-            }
-            Ok(())
-        }
-        ProvidersAction::Sync { check, dir } => {
-            if !check && dir.is_none() {
-                let _ = snoop::interceptor::deploy_interceptor();
-            }
-            let dir = dir.unwrap_or_else(snoop::interceptor::providers_dir);
-            let store = PiStore::load_default();
-            let plan = sync::plan(&dir, &store);
-            if !plan.reconciliation.usable {
-                eprintln!(
-                    "[snoop providers] pi store unusable (store: {}, models.json: {}); nothing to sync, capture uses the checked-in manifests",
-                    plan.reconciliation.store_state, plan.reconciliation.overrides_state
-                );
-                return Ok(());
-            }
-            for action in &plan.actions {
-                println!("{}", serde_json::to_string(action)?);
-            }
-            let drift = plan.drift().len();
-            if check {
-                if drift > 0 {
-                    bail!(
-                        "{drift} generated manifest(s) in {} drifted from pi's store; run `snoop providers sync`",
-                        dir.display()
-                    );
-                }
-                eprintln!(
-                    "[snoop providers] {} is in sync with pi's store",
-                    dir.display()
-                );
-            } else {
-                plan.apply()
-                    .with_context(|| format!("writing {}", dir.display()))?;
-                eprintln!(
-                    "[snoop providers] {drift} change(s) applied in {}",
-                    dir.display()
-                );
-            }
-            Ok(())
-        }
-        ProvidersAction::Explain { host, path } => {
-            let store = PiStore::load_default();
-            let mut registry = ProviderRegistry::load_manifests_default();
-            let reconciliation = sync::reconcile(&registry, &store);
-            registry.apply(&reconciliation);
-            println!(
-                "{}",
-                sync::explain(&registry, &reconciliation, &host, &path)
-            );
-            Ok(())
-        }
-    }
 }
 
 fn warn_if_envoy_routing() {
@@ -1880,7 +1777,6 @@ async fn main() -> Result<()> {
             let json = serde_json::to_string_pretty(&report)?;
             print_output(&json)
         }
-        Commands::Providers { action } => handle_providers(action),
         Commands::Envoy { action } => handle_envoy(action),
         Commands::Watch {
             action,

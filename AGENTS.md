@@ -16,7 +16,7 @@ Run `./scripts/gate.sh` before finishing. It checks Git hygiene, formatting, Cli
 
 ## Boundaries
 
-- **Provider definitions**: keep endpoints, headers, and body parsing in `providers/*.json`, not hardcoded in `src/proxy.rs` or `src/models.rs`. Provider ids, hosts, and API dialects derive from pi's model store (`snoop providers sync --check`; see [docs/provider-sync.md](docs/provider-sync.md)). The host rule lives in `src/pi_store.rs` and `snoop-hook.cjs`; update both and `tests/fixtures/pi-store/` together.
+- **Provider definitions**: keep endpoints, headers, and body parsing in `providers/*.json`, not hardcoded in `src/proxy.rs` or `src/models.rs`. Provider ids, hosts, and API dialects derive from pi's model store at runtime (see [docs/provider-sync.md](docs/provider-sync.md)). The host rule lives in `src/pi_store.rs` and `snoop-hook.cjs`; update both and `tests/fixtures/pi-store/` together.
 - **Lossless capture**: record raw wire payloads and JSON keys as-is without renaming or dropping fields. Stream to append-only `capture_*.jsonl` and pretty-printed `capture_*.json` / `latest.json`.
 - **Harness vs channel**: `request.harness` is the wire's self-declaration (spoofable). `CaptureRecord.channel` is out-of-band identity, resolved in order: `X-Snoop-Channel` > port allocation > `/proc` peer lookup > `default`. Group parity comparisons by `channel`, not wire label alone.
 
