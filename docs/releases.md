@@ -1,6 +1,6 @@
 # Releasing snoop
 
-The crates.io package is `llm-snoop`; the command it installs is `snoop`. Before the first release, set the project's chosen `license` or `license-file` in `Cargo.toml` and configure the Actions secret `CARGO_REGISTRY_TOKEN`. The first publish needs a crates.io token allowed to create a crate; subsequent publishes can use a token scoped to updates of `llm-snoop`.
+The crates.io package is `llm-snoop`; the command it installs is `snoop`. The project uses the [MIT license](../LICENSE). Before the first release, configure the Actions secret `CARGO_REGISTRY_TOKEN`. The first publish needs a crates.io token allowed to create a crate; subsequent publishes can use a token scoped to updates of `llm-snoop`.
 
 To release, increase `[package].version` in `Cargo.toml`, run `cargo check` to refresh `Cargo.lock`, and push both files to `main`. The workflows compare the version before the push with the one at its tip. A dependency edit, unchanged version or rollback does not trigger a release. No Git tag is required.
 

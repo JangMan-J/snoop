@@ -2,6 +2,7 @@
 name = "llm-snoop"
 version = "0.11.0"
 edition = "2024"
+license = "MIT"
 description = "A command-line recorder and packet inspector for LLM traffic"
 repository = "https://github.com/JangMan-J/snoop"
 
