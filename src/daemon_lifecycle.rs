@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -135,25 +135,6 @@ fn health_pid(port: u16) -> Option<u64> {
     health.get("pid")?.as_u64()
 }
 
-/// Pids of processes whose command line is `<...snoop> daemon --port <port>`.
-fn daemon_pids_by_cmdline(port: u16) -> Vec<u64> {
-    let Ok(entries) = std::fs::read_dir("/proc") else {
-        return Vec::new();
-    };
-    let port = port.to_string();
-    entries
-        .filter_map(|e| e.ok()?.file_name().to_str()?.parse::<u64>().ok())
-        .filter(|pid| {
-            let raw = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
-            let args: Vec<&[u8]> = raw.split(|b| *b == 0).collect();
-            args.first().is_some_and(|a| a.ends_with(b"snoop"))
-                && args
-                    .windows(3)
-                    .any(|w| w[0] == b"daemon" && w[1] == b"--port" && w[2] == port.as_bytes())
-        })
-        .collect()
-}
-
 /// Block until nothing listens on the port, or the timeout elapses.
 fn wait_for_port_release(port: u16, timeout: Duration) {
     let deadline = Instant::now() + timeout;
@@ -165,8 +146,37 @@ fn wait_for_port_release(port: u16, timeout: Duration) {
     }
 }
 
-/// Deep module: one interface for daemon lifecycle. Methods return
-/// data/errors, never print — CLI presentation stays in main.rs.
+/// Owns just the daemon spawned for this invocation, not other listeners
+/// on the same port. Graceful shutdown lets open exchanges flush their logs.
+pub struct DaemonProcess {
+    child: Child,
+    state_path: PathBuf,
+}
+
+impl Drop for DaemonProcess {
+    fn drop(&mut self) {
+        let pid = self.child.id();
+        if self.child.try_wait().is_ok_and(|status| status.is_none()) {
+            let _ = Command::new("kill").arg(pid.to_string()).output();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while !self.child.try_wait().is_ok_and(|status| status.is_some()) {
+                if Instant::now() >= deadline {
+                    let _ = self.child.kill();
+                    let _ = self.child.wait();
+                    break;
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+        }
+        if read_state_at(&self.state_path)
+            .is_ok_and(|state| state.is_some_and(|state| state.pid == u64::from(pid)))
+        {
+            let _ = std::fs::remove_file(&self.state_path);
+        }
+    }
+}
+
+/// Start a proxy when needed and report its status. Presentation stays in the CLI.
 pub struct DaemonLifecycle {
     port: u16,
     state_path: PathBuf,
@@ -208,103 +218,46 @@ impl DaemonLifecycle {
         matches!(self.probe_port(), PortState::Healthy)
     }
 
-    /// Ensure the daemon is running; spawn if not. Bails clearly if the
-    /// port is bound but unhealthy.
-    pub fn ensure_running(&self, capture_spec: Option<&str>) -> Result<()> {
-        if self.is_running() {
-            if let Some(spec) = capture_spec {
-                let active = self
-                    .read_state()
-                    .ok()
-                    .flatten()
-                    .map(|s| s.capture_spec)
-                    .unwrap_or_else(|| "unknown".to_string());
-                eprintln!(
-                    "\x1b[1;33m[snoop]\x1b[0m Daemon already running with capture targets \x1b[1m{}\x1b[0m; ignoring --targets '{}'. Run `snoop stop` first to change targets.",
-                    active, spec
-                );
-            }
-            return Ok(());
-        }
-
+    /// Return a guard only when this call spawns a daemon. A caller reusing
+    /// an existing daemon has nothing to stop.
+    pub fn ensure_running(&self, capture_spec: Option<&str>) -> Result<Option<DaemonProcess>> {
         match self.probe_port() {
             PortState::BoundUnhealthy => {
                 bail!(
-                    "port {} is bound but no healthy snoop daemon answers /__snoop/channels; \
-                     run `snoop stop` and retry",
+                    "port {} is in use but does not answer as a snoop proxy; choose an unused SNOOP_PORT",
                     self.port
                 );
             }
-            PortState::Healthy => return Ok(()),
+            PortState::Healthy => return Ok(None),
             PortState::Free => {}
         }
 
         let mut daemon_cmd = Command::new(&self.exe);
         daemon_cmd
-            .arg("daemon")
-            .arg("--port")
-            .arg(self.port.to_string())
+            .args(["daemon", "--port", &self.port.to_string()])
+            .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         if let Some(spec) = capture_spec {
             daemon_cmd.env(crate::capture_spec::CAPTURE_TARGETS_ENV, spec);
         }
-        let mut child = daemon_cmd
-            .spawn()
-            .with_context(|| "Failed to spawn snoop daemon")?;
-
-        for _ in 0..30 {
-            thread::sleep(Duration::from_millis(100));
-            if self.is_running() {
-                return Ok(());
+        let mut daemon = DaemonProcess {
+            child: daemon_cmd.spawn().context("Failed to spawn snoop daemon")?,
+            state_path: self.state_path.clone(),
+        };
+        let deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            if let Some(status) = daemon.child.try_wait()? {
+                bail!("snoop daemon exited during startup: {status}");
             }
+            if health_pid(self.port) == Some(u64::from(daemon.child.id())) {
+                return Ok(Some(daemon));
+            }
+            if Instant::now() >= deadline {
+                bail!("snoop daemon failed to bind port {}", self.port);
+            }
+            thread::sleep(Duration::from_millis(20));
         }
-
-        if let Ok(Some(status)) = child.try_wait() {
-            bail!("snoop daemon exited immediately with status: {}", status);
-        }
-
-        // Timed out without becoming healthy: kill the child we spawned so it
-        // cannot finish binding later as an orphan.
-        let _ = child.kill();
-        let _ = child.wait();
-        bail!("snoop daemon failed to bind port {}", self.port);
-    }
-
-    /// Stop the daemon on this lifecycle's port and no other. The pid comes
-    /// from the daemon's own health endpoint, then from a state file that
-    /// names this port, then from a `/proc` scan for `snoop daemon --port
-    /// <port>`. Other daemons keep running; their state file is left alone.
-    pub fn stop(&self) -> Result<()> {
-        let state = self.read_state().ok().flatten();
-        let own_state = state.as_ref().is_some_and(|s| s.port == self.port);
-
-        let mut pids: Vec<u64> = health_pid(self.port).into_iter().collect();
-        if pids.is_empty() && own_state {
-            pids.extend(state.as_ref().map(|s| s.pid));
-        }
-        if pids.is_empty() {
-            pids = daemon_pids_by_cmdline(self.port);
-        }
-        let killed = pids.into_iter().filter(|pid| kill_daemon_pid(*pid)).count() > 0;
-
-        // Wait until the daemon actually exits and releases the port.
-        if killed {
-            wait_for_port_release(self.port, Duration::from_secs(5));
-        }
-
-        // Drop this port's state so nothing reports a dead daemon's metadata.
-        if own_state {
-            let _ = std::fs::remove_file(&self.state_path);
-        }
-
-        if !killed && self.is_port_listening() {
-            bail!(
-                "port {} is bound, but no snoop daemon was found for it; nothing was stopped",
-                self.port
-            );
-        }
-        Ok(())
     }
 
     /// Snapshot the daemon's current status for CLI rendering.
@@ -333,15 +286,10 @@ impl DaemonLifecycle {
 
     // -- internal --
 
-    /// Quick TCP probe: is anything listening on the port?
-    fn is_port_listening(&self) -> bool {
-        port_is_listening(self.port)
-    }
-
     /// Full port state: free, bound-but-unhealthy, or healthy (daemon
     /// responds to the control endpoint).
     fn probe_port(&self) -> PortState {
-        if !self.is_port_listening() {
+        if !port_is_listening(self.port) {
             return PortState::Free;
         }
         // HTTP health probe via plain std sockets (reqwest::blocking

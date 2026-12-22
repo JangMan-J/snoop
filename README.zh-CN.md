@@ -16,8 +16,8 @@
 
 ## 主要功能
 
-- **记录一条命令的通信过程。** `snoop run` 通过代理运行客户端。加上 `--stdio` 可以同时记录网络流量和子进程的输入输出。
-- **追踪 JSON-RPC 调用。** 无论哪一方发起请求，`snoop stdio` 都会将请求和响应配对，并记录通知。消息可以按换行符分隔，也可以用 `Content-Length` 指定长度。
+- **记录一条命令的通信过程。** `snoop capture -- <cmd>` 记录网络流量。用 `--transport stdio` 只记录子进程的输入输出，或用 `--transport both` 同时记录两者。
+- **追踪 JSON-RPC 调用。** 无论哪一方发起请求，标准输入输出采集都会将请求和响应配对，并记录通知。消息可以按换行符分隔，也可以用 `Content-Length` 指定长度。
 - **比较两份记录。** `snoop diff` 输出 JSON 格式的差异报告，不会重新发送请求。加上 `--semantic` 可将两次运行中对应的交互配对，汇总结构上的变化。
 - **核对工具定义。** 用 `snoop tool-contract` 查看原始 HTTP 或 WebSocket 数据中有哪些工具定义、实际调用了哪些工具，以及各次调用的返回结果。
 
@@ -35,7 +35,7 @@ export PATH="$PWD/target/release:$PATH"
 ```sh
 logs=$(mktemp -d)
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"ping"}' |
-  snoop stdio --targets full --log-dir "$logs" --channel demo -- jq -c '{jsonrpc, id, result: {}}'
+  snoop capture --transport stdio --targets full --log-dir "$logs" --channel demo -- jq -c '{jsonrpc, id, result: {}}'
 jq -c '[.channel, .request.path, .stdio.rpc_id]' "$logs"/stdio/demo/capture_*.jsonl
 ```
 
@@ -50,9 +50,12 @@ jq -c '[.channel, .request.path, .stdio.rpc_id]' "$logs"/stdio/demo/capture_*.js
 
 | 命令 | 用途 |
 | --- | --- |
-| `snoop status` | 采集前查看代理、持续监控和 Envoy 的运行状态，确认流量走哪条路径。 |
-| `snoop capture -- <cmd>` | 记录本次运行的客户端程序路径、命令行参数、工作目录和部分环境变量，随采集结果一起保存。 |
-| `snoop watch` | 选择要记录的模型服务。用 `snoop watch status` 查看对应的主机、文件匹配模式和筛选条件。 |
+| `snoop capture -- <cmd>` | 记录客户端的网络流量。用 `snoop capture -- "$SHELL" -i` 记录子 Shell 的网络流量，退出子 Shell 即停止采集。 |
+| `snoop capture --transport stdio -- <cmd>` | 不通过代理，记录子进程的输入输出。用 `--transport both` 同时记录网络流量。 |
+| `snoop live` | 在终端查看采集到的交互。 |
+| `snoop diff <left.jsonl> <right.jsonl>` | 对比两份采集记录，不重发请求。 |
+| `snoop watch` | 选择要在后台记录的模型服务。用 `snoop watch off` 停止后台采集。 |
+| `snoop status` | 采集前查看代理、后台采集和 Envoy 的运行状态。 |
 | `snoop help` | 查看实际使用的采集目录、路由方式和文件布局。 |
 | `snoop parity <client.jsonl> <first-party.jsonl>` | 对比当前客户端与服务商官方客户端的请求，查看哪些项目因数据不足而无法判断。 |
 | `snoop db import <capture.jsonl>` | 将采集记录导入 SQLite，供 `snoop db query` 查询。请保留原文件，以便查阅原始数据。 |
@@ -77,8 +80,8 @@ jq -c 'select(.stream) | [.sequence, .stream, .wire.digest.len]' \
 
 | 采集方式 | 通道目录（相对于采集根目录） | 关联文件目录 |
 | --- | --- | --- |
-| `snoop stdio` | `stdio/<channel>/` | `sidecars/` |
-| `snoop run`、`snoop capture`、`snoop start` | 默认为 `9999/<channel>/`，可用 `SNOOP_PORT` 更改端口 | `sidecars/` |
+| `snoop capture` 的网络采集 | `<allocated-port>/<run-id>/`；只采集网络时命令会打印此目录 | `sidecars/` |
+| `snoop capture` 的标准输入输出采集 | `stdio/<channel>/`；`both` 模式使用网络采集的运行 ID 作为通道名 | `sidecars/` |
 | 通过代理运行 `snoop watch` | 默认为 `watch/9990/<channel>/` | `watch/sidecars/` |
 | 通过 Envoy 运行 `snoop watch` | `watch/443/<channel>/` | `watch/sidecars/` |
 
@@ -94,7 +97,9 @@ jq -c 'select(.stream) | [.sequence, .stream, .wire.digest.len]' \
 
 分享采集记录前，请先检查内容。URL、模型名、工具名等元数据仍可能包含敏感信息。切换预设不会清理已有记录，采集时舍弃的数据也无法在导出时恢复。
 
-如果代理由 `run` 或 `capture` 启动，命令退出时就会关闭该代理。如果代理已经在运行，这两个命令会复用它，网络流量仍按原有设置采集，此时指定新的 `--targets` 不会生效。如果原有设置会保留过多数据，先不要发送请求。确认没有其他任务依赖此代理后，再用 `snoop stop` 停止它，按新设置重新采集。默认情况下，这条命令也会停止正在进行的持续监控，但不会关闭 Envoy 路由。
+网络采集会附加运行清单，记录可执行文件、参数、工作目录和部分环境变量。只采集标准输入输出时，需加上 `--provenance` 才会附加清单。
+
+子进程退出时，采集命令会关闭自己启动的代理。如果已有代理在运行，只有其采集配置与请求一致时才会复用；不一致则不会启动子进程。可将 `SNOOP_PORT` 设为未使用的端口来启动独立代理。这不会停止后台采集，也不会更改 Envoy 路由。
 
 ### 找不到网络请求时
 
@@ -113,42 +118,41 @@ Snoop 会在切换前探测本地 DNS 服务，切换后检查系统解析器。
 
 ```text
 MODES
-  snoop supports three capture paths:
+  Capture a command:
+    snoop capture -- <cmd>             Record network traffic through a local proxy.
+    snoop capture --transport stdio -- <cmd>
+                                        Record child stdin, stdout, and stderr; no proxy.
+    snoop capture --transport both -- <cmd>
+                                        Record both under one run ID.
+    snoop capture -- "$SHELL" -i        Record network traffic from a child shell until it exits.
 
-  envoy (sidecar, :443)
+  Network capture starts a proxy on :9999 if needed and stops only the proxy
+  it started. It works with clients that honor HTTPS_PROXY, WSS_PROXY, or
+  NODE_OPTIONS. Stdio capture preserves child output and parses JSON-RPC
+  with newline or Content-Length framing.
+
+  Record in the background:
+    snoop watch                         Pick providers to record.
+    snoop watch off                     Stop background recording.
+    snoop watch status                  Show active providers and capture paths.
+  Watch uses the :9990 local proxy when Envoy is off.
+
+  Optional machine-wide routing:
     snoop envoy on|off|status
-    Routes LLM API domains to 127.0.0.55 via Split-DNS (systemd-resolved +
-    snoop-dnsmasq) and Envoy :443. Captures any process without HTTPS_PROXY.
-    Non-LLM hosts resolve normally. Logging stays off until providers are
-    selected with `snoop watch`. `snoop envoy off` detaches Split-DNS while
-    leaving loopback plumbing intact (`--clean` removes everything).
-
-  proxy (in the middle, :9999 or :9990)
-    snoop run [--stdio] <cmd> | snoop capture [--stdio] -- <cmd> | eval $(snoop start)
-    Captures processes honoring HTTPS_PROXY, WSS_PROXY, or NODE_OPTIONS.
-    `run` and `capture` start an ephemeral :9999 proxy and stop it on exit.
-    `snoop watch` uses :9990 when `snoop envoy` is off. While `snoop envoy`
-    is on, Split-DNS resolves API hosts to Envoy, so run `snoop envoy off`
-    before using proxy commands or read Envoy captures under watch/443/.
-    Toggling `snoop envoy on|off` moves any active watch onto the new path.
-
-  stdio (pipe wrapper, no daemon needed)
-    snoop stdio [--channel <ch>] -- <cmd>
-    Relays stdin, stdout, and stderr transparently without banner noise while
-    recording a lossless raw frame journal and derived JSON-RPC exchanges
-    (NDJSON and Content-Length framing, bidirectional requests, notifications).
-    Pass `--stdio` to `snoop capture` or `snoop run` to capture both outbound
-    HTTP/WS traffic and child stdio under one channel.
+  Split DNS routes configured API domains to local Envoy :443, even when
+  recording is off. It can interrupt inference. If requests fail, run
+  `snoop envoy off` to detach split DNS and retry.
 
 FILES
   Log root is $LOG_DIR if set, otherwise ~/.cache/snoop ($XDG_CACHE_HOME/snoop).
+  Network capture uses an allocated port and run ID under the log root.
+  Network-only capture prints the directory. For stdio-only capture, use
+  --log-dir to override the root. Files are named capture_<YYYYmmdd_HHMMSS>.jsonl.
 
-  Capture files: <root>/<port>/<channel>/capture_<YYYYmmdd_HHMMSS>.jsonl
-    <channel> is X-Snoop-Channel (e.g. claude, codex, opencode), or default.
-    run/capture/start: <root>/9999/<channel>/capture_*.jsonl (or $SNOOP_PORT)
-    stdio:             <root>/stdio/<channel>/capture_*.jsonl
-    watch (envoy):     <root>/watch/443/<channel>/capture_*.jsonl
-    watch (proxy):     <root>/watch/9990/<channel>/capture_*.jsonl
+  capture (network): <root>/<allocated-port>/<run-id>/capture_*.jsonl
+  capture (stdio):   <root>/stdio/<channel>/capture_*.jsonl
+  watch (envoy):     <root>/watch/443/<channel>/capture_*.jsonl
+  watch (proxy):     <root>/watch/9990/<channel>/capture_*.jsonl
 
   Each JSONL line is one exchange: timestamp, channel, request.harness,
   request.target_host, request.path, request.model, request.headers,
@@ -163,8 +167,7 @@ FILES
   --targets full (default) writes all four; redacted keeps body only;
   shape and minimal write none. (/tmp/snoop-bodies is legacy lookup only.)
 
-  `snoop watch status` prints per-provider manifests, globs, and filters
-  (filter on request.target_host). Read and replay captures with:
+  Open recordings with `snoop live`. Read or compare saved captures with:
     snoop tool-contract <capture.jsonl>
     snoop diff <left.jsonl> <right.jsonl>
     snoop db import <capture.jsonl>...

@@ -3,9 +3,10 @@
 use snoop::{corpus, db, diff, harness, live, map, provenance, proxy, replay};
 
 use anyhow::{Context, Result, bail};
-use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use live::live_view;
 use proxy::ProxyServer;
+use snoop::capture_spec::CaptureSpec;
 use std::io::{IsTerminal, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -36,21 +37,11 @@ pub struct Cli {
 
 #[derive(Subcommand, Debug)]
 pub enum Commands {
-    /// Start proxy daemon and print shell exports
-    #[command(display_order = 9)]
-    Start {
-        /// Capture targets: full (default), redacted, shape, minimal, or comma list
-        #[arg(long)]
-        targets: Option<String>,
-    },
-    /// Stop proxy and watch daemons and print shell unsets
-    #[command(display_order = 10)]
-    Stop,
-    /// Print envoy, watch, and proxy state
-    #[command(display_order = 2)]
-    Status,
-    /// Inspect live capture streams in the terminal
+    /// Show active proxy, background recording, and Envoy routing
     #[command(display_order = 5)]
+    Status,
+    /// View recorded exchanges in the terminal
+    #[command(display_order = 2)]
     Live,
     /// Internal proxy daemon entry point
     #[command(hide = true)]
@@ -63,49 +54,31 @@ pub enum Commands {
         #[arg(long)]
         targets: Option<String>,
     },
-    /// Execute command through an ephemeral HTTPS proxy
-    #[command(display_order = 6)]
-    Run {
-        /// Capture targets: full (default), redacted, shape, minimal, or comma list
-        #[arg(long)]
-        targets: Option<String>,
-        /// Also capture bidirectional stdin/stdout/stderr wire traffic
-        #[arg(long)]
-        stdio: bool,
-        #[arg(required = true, trailing_var_arg = true, allow_hyphen_values = true)]
-        cmd: Vec<String>,
-    },
-    /// Execute command through proxy with run manifest provenance
-    #[command(display_order = 7)]
+    /// Record traffic from a command
+    ///
+    /// Use `snoop capture -- "$SHELL" -i` for a shell session. Exit the shell to stop recording.
+    #[command(display_order = 1)]
     Capture {
-        /// Capture targets: full (default), redacted, shape, minimal, or comma list
+        /// What to record
+        #[arg(long, value_enum, default_value = "network")]
+        transport: CaptureTransport,
+        /// What to keep: full (unredacted), redacted, shape, minimal, or comma list
         #[arg(long)]
         targets: Option<String>,
         /// Write child stdout to FILE as NDJSON with monotonic timestamps
         #[arg(long)]
         stdout_log: Option<PathBuf>,
-        /// Also capture bidirectional stdin/stdout/stderr wire traffic
-        #[arg(long)]
-        stdio: bool,
-        #[arg(required = true, trailing_var_arg = true, allow_hyphen_values = true)]
-        cmd: Vec<String>,
-    },
-    /// Capture bidirectional stdin/stdout/stderr traffic of a child command
-    #[command(display_order = 8)]
-    Stdio {
-        /// Channel name under <root>/stdio/<channel>/ (default: $SNOOP_CHANNEL, harness, or default)
+        /// Override the channel name for stdio-only capture
         #[arg(long)]
         channel: Option<String>,
-        /// Capture targets: full (default), redacted, shape, minimal, or comma list
-        #[arg(long)]
-        targets: Option<String>,
-        /// Override capture root directory (default: $LOG_DIR or ~/.cache/snoop)
+        /// Override the log root for stdio-only capture (network uses $LOG_DIR)
         #[arg(long)]
         log_dir: Option<PathBuf>,
-        /// Collect and attach a RunManifest to recorded exchanges
+        /// Include a run manifest in stdio-only capture (included by default with network)
         #[arg(long)]
         provenance: bool,
-        #[arg(required = true, trailing_var_arg = true, allow_hyphen_values = true)]
+        /// Child command and arguments
+        #[arg(required = true, last = true)]
         cmd: Vec<String>,
     },
     /// Replay captured wire requests or prompt corpora
@@ -114,8 +87,8 @@ pub enum Commands {
         #[command(subcommand)]
         mode: ReplayMode,
     },
-    /// Diff two capture files
-    #[command(display_order = 12)]
+    /// Compare two capture files
+    #[command(display_order = 3)]
     Diff {
         left: String,
         right: String,
@@ -166,7 +139,7 @@ pub enum Commands {
         #[command(subcommand)]
         action: ProvidersAction,
     },
-    /// Select providers to log (interactive picker with no subcommand)
+    /// Record selected providers in the background (opens a picker by default)
     ///
     /// Uses Envoy when `snoop envoy` is enabled, otherwise the :9990 HTTPS proxy.
     #[command(display_order = 4)]
@@ -183,7 +156,7 @@ pub enum Commands {
     /// Control local Split-DNS Envoy routing
     ///
     /// Routes API hosts to local Envoy :443, installing certs, CA trust, and shell env.
-    #[command(display_order = 3)]
+    #[command(display_order = 16)]
     Envoy {
         #[command(subcommand)]
         action: EnvoyAction,
@@ -255,8 +228,8 @@ pub enum Commands {
         #[arg(long, default_value_t = 1.0)]
         speed: f64,
     },
-    /// Configure Envoy, logging, and agent skill interactively
-    #[command(display_order = 1)]
+    /// Configure optional Envoy routing, background recording, and the agent skill
+    #[command(display_order = 22)]
     Setup,
     /// Display capture modes, file layout, and subcommand help
     #[command(display_order = 21)]
@@ -264,6 +237,16 @@ pub enum Commands {
         /// Optional subcommand path (e.g. `watch`, `envoy on`)
         command: Vec<String>,
     },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub enum CaptureTransport {
+    /// HTTP, SSE, and WebSocket through a local proxy
+    Network,
+    /// Child stdin, stdout, and stderr only; no proxy
+    Stdio,
+    /// Both network and child stdio
+    Both,
 }
 
 #[derive(Subcommand, Debug, PartialEq)]
@@ -734,31 +717,6 @@ fn handle_envoy(action: EnvoyAction) -> Result<()> {
     Ok(())
 }
 
-/// Fast TCP check: is *anything* listening on the proxy port?
-fn ensure_proxy_running(capture_spec: Option<&str>) -> Result<()> {
-    let lifecycle = snoop::daemon_lifecycle::DaemonLifecycle::new();
-    lifecycle.ensure_running(capture_spec)
-}
-
-/// Stops an ephemeral daemon started by `snoop run` / `capture` / `catalog`
-/// when it drops, while leaving a pre-existing `snoop start` daemon alone.
-struct OwnedProxyGuard(Option<snoop::daemon_lifecycle::DaemonLifecycle>);
-
-impl Drop for OwnedProxyGuard {
-    fn drop(&mut self) {
-        if let Some(lifecycle) = self.0.take() {
-            let _ = lifecycle.stop();
-        }
-    }
-}
-
-fn ensure_ephemeral_proxy(capture_spec: Option<&str>) -> Result<OwnedProxyGuard> {
-    let lifecycle = snoop::daemon_lifecycle::DaemonLifecycle::new();
-    let already_running = lifecycle.is_running();
-    lifecycle.ensure_running(capture_spec)?;
-    Ok(OwnedProxyGuard((!already_running).then_some(lifecycle)))
-}
-
 /// Provider identity from pi's store. The store is advisory: every path here
 /// works, and exits 0, when it is missing or corrupt (except `sync --check`
 /// drift, which exits 1 only when the store was readable).
@@ -1221,103 +1179,6 @@ fn warn_if_envoy_routing() {
     }
 }
 
-fn handle_start(targets: Option<&str>) -> Result<()> {
-    warn_if_envoy_routing();
-    ensure_proxy_running(targets)?;
-    let port = get_proxy_port();
-    eprintln!(
-        "{}",
-        snoop::capture_help::capture_notice(&get_log_dir(), port)
-    );
-    if std::io::stdout().is_terminal() {
-        eprintln!("\x1b[1;32m[snoop]\x1b[0m Snoop daemon active on http://127.0.0.1:{port}");
-        eprintln!("\x1b[1;36m[snoop]\x1b[0m Interactive shell snooping enabled!\n");
-    }
-    let int_path = snoop::interceptor::interceptor_path();
-    let cur_opts = std::env::var("NODE_OPTIONS").ok();
-    let node_opts = snoop::harness_runner::append_node_preload(cur_opts.as_deref(), &int_path);
-    println!("export NODE_OPTIONS=\"{}\"", node_opts);
-
-    let config = snoop::harness_runner::InterceptionConfig {
-        honors_proxy_env: true,
-        trust_mode: snoop::harness_runner::TrustMode::Both,
-        extra_env: Default::default(),
-    };
-    let overlay = snoop::harness_runner::InterceptionEnv::new(port, "", &config, true);
-    for export_line in overlay.shell_exports() {
-        println!("{}", export_line);
-    }
-    println!("export NO_PROXY=\"\"");
-    if let Some(spec) = targets {
-        println!(
-            "export {}=\"{}\"",
-            snoop::capture_spec::CAPTURE_TARGETS_ENV,
-            spec
-        );
-    }
-    Ok(())
-}
-
-fn handle_stop() -> Result<()> {
-    let explicit_port = std::env::var("SNOOP_PORT")
-        .ok()
-        .and_then(|p| p.parse::<u16>().ok());
-    let watch_path = snoop::watch::state_path();
-    let mut watch_state = snoop::watch::load(&watch_path).unwrap_or_default();
-
-    // Explicit custom SNOOP_PORT (not default proxy or watch) stays strictly port-scoped.
-    if let Some(p) = explicit_port {
-        if p != PROXY_PORT && p != watch_state.port {
-            let lifecycle = snoop::daemon_lifecycle::DaemonLifecycle::new();
-            lifecycle.stop()?;
-            if std::io::stdout().is_terminal() {
-                eprintln!("\x1b[1;33m[snoop]\x1b[0m Snoop daemon stopped.");
-                eprintln!("\x1b[1;36m[snoop]\x1b[0m Interactive shell environment cleared.\n");
-            }
-            println!(
-                "unset NODE_OPTIONS HTTPS_PROXY WSS_PROXY NO_PROXY ANTHROPIC_BASE_URL OPENAI_BASE_URL GEMINI_BASE_URL OLLAMA_HOST SNOOP_PORT {} {}",
-                snoop::watch::WATCH_FILE_ENV,
-                snoop::capture_spec::CAPTURE_TARGETS_ENV
-            );
-            return Ok(());
-        }
-    }
-
-    // Stop the :9999 proxy daemon (if running), plus any active watch daemon/logging,
-    // while leaving `snoop envoy` routing untouched.
-    let state_path = dirs::home_dir()
-        .unwrap_or_default()
-        .join(".snoop")
-        .join("daemon-state.json");
-    let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("snoop"));
-    let proxy_lifecycle =
-        snoop::daemon_lifecycle::DaemonLifecycle::with_config(PROXY_PORT, state_path, exe);
-    proxy_lifecycle.stop()?;
-
-    let now = chrono::Utc::now();
-    let no_systemd = std::env::var("SNOOP_WATCH_NO_ENV").is_ok_and(|v| v == "1");
-    let watch_running = !no_systemd
-        && (watch_state.is_active(now)
-            || snoop::watch::service_active()
-            || snoop::watch::socket_active());
-    if watch_running {
-        watch_state.disable_all();
-        commit_watch(&mut watch_state)?;
-        snoop::watch::disable_and_stop_units(watch_state.port);
-    }
-
-    if std::io::stdout().is_terminal() {
-        eprintln!("\x1b[1;33m[snoop]\x1b[0m Snoop daemons stopped (envoy routing left as-is).");
-        eprintln!("\x1b[1;36m[snoop]\x1b[0m Interactive shell environment cleared.\n");
-    }
-    println!(
-        "unset NODE_OPTIONS HTTPS_PROXY WSS_PROXY NO_PROXY ANTHROPIC_BASE_URL OPENAI_BASE_URL GEMINI_BASE_URL OLLAMA_HOST SNOOP_PORT {} {}",
-        snoop::watch::WATCH_FILE_ENV,
-        snoop::capture_spec::CAPTURE_TARGETS_ENV
-    );
-    Ok(())
-}
-
 /// Handle `snoop replay prompts`: build a corpus, resolve harness specs,
 /// run the replay engine, and print the report + suggested diff commands.
 fn handle_prompt_replay(
@@ -1395,6 +1256,8 @@ fn handle_prompt_replay(
         }
         return Ok(());
     }
+    warn_if_envoy_routing();
+    let _proxy = snoop::daemon_lifecycle::DaemonLifecycle::new().ensure_running(None)?;
     let handle = std::thread::spawn(move || ReplayEngine::run(plan));
     let report = handle.join().expect("replay thread panicked")?;
     // Print a compact per-harness summary.
@@ -1423,8 +1286,7 @@ fn handle_prompt_replay(
 
 /// Daemon-on-port identity check: fetch /__snoop/health and compare the
 /// daemon's reported binary against this process's own exe. A mismatch means
-/// a stale test daemon (or another snoop build) is squatting on the port —
-/// `snoop start` trusts health alone and captures would silently go nowhere.
+/// a stale test daemon (or another snoop build) is squatting on the port.
 fn warn_on_foreign_daemon(port: u16) {
     let mine = std::env::current_exe()
         .ok()
@@ -1464,7 +1326,7 @@ fn warn_on_foreign_daemon(port: u16) {
     }
 }
 
-/// Resolves on SIGTERM (what `snoop stop` and `kill` send) or Ctrl-C, so the
+/// Resolves on SIGTERM or Ctrl-C, so the
 /// daemon can write open WebSocket turns before exiting.
 async fn termination_signal() {
     #[cfg(unix)]
@@ -1599,71 +1461,6 @@ fn handle_status() -> Result<()> {
     Ok(())
 }
 
-fn run_harness(cmd_args: &[String], targets: Option<&str>, stdio: bool) -> Result<()> {
-    if cmd_args.is_empty() {
-        bail!("No command specified for snoop run");
-    }
-    if !stdio {
-        warn_if_envoy_routing();
-    }
-    let proxy_guard = ensure_ephemeral_proxy(targets)?;
-    let port = get_proxy_port();
-
-    if !stdio {
-        eprintln!(
-            "\x1b[1;36m[snoop]\x1b[0m Executing \x1b[1m{}\x1b[0m with HTTP request shape snooping enabled...",
-            cmd_args.join(" ")
-        );
-        eprintln!(
-            "{}",
-            snoop::capture_help::capture_notice(&get_log_dir(), port)
-        );
-    }
-
-    let manifest = if stdio {
-        None
-    } else {
-        snoop::provenance::ProvenanceCollector::collect_for_command(cmd_args).ok()
-    };
-    if let Some(ref m) = manifest {
-        eprintln!(
-            "\x1b[1;32m[snoop]\x1b[0m Provenance: \x1b[1m{}\x1b[0m (run: {}, harness: {})",
-            m.capture_id, m.run_id, m.harness_name
-        );
-    }
-
-    let stdio_opts = if stdio {
-        Some(snoop::stdio::StdioCaptureOptions {
-            log_dir: PathBuf::from(get_log_dir()),
-            channel: snoop::stdio::resolve_stdio_channel(None, cmd_args),
-            capture_spec: snoop::capture_spec::CaptureSpec::resolve(targets)?,
-            provenance: None,
-            stdout_log: None,
-            install_signal_handlers: true,
-        })
-    } else {
-        None
-    };
-
-    let runner = snoop::harness_runner::HarnessRunner::new()
-        .with_inherit_stdio(true)
-        .with_stdio_capture(stdio_opts);
-    let outcome = runner.run_command(
-        cmd_args,
-        port,
-        "run",
-        &snoop::harness_runner::InterceptionConfig::default(),
-        targets,
-    )?;
-
-    drop(proxy_guard);
-    if !outcome.success {
-        std::process::exit(outcome.exit_code.unwrap_or(1));
-    }
-
-    Ok(())
-}
-
 /// Manifest R3.1: launch a harness on a channel pinned to its run manifest.
 /// The daemon stamps that manifest as `provenance` on every record arriving
 /// on the allocated port, so concurrent clients on other ports stay
@@ -1681,34 +1478,35 @@ async fn capture_harness(
     if !stdio {
         warn_if_envoy_routing();
     }
-    let proxy_guard = ensure_ephemeral_proxy(targets)?;
-    let control = format!("http://127.0.0.1:{}/__snoop/channels", get_proxy_port());
-    let mut manifest = provenance::collect_run_manifest(cmd_args)?;
-    let channel = manifest.run_id.clone();
+    let capture_spec = CaptureSpec::resolve(targets)?;
+    let proxy_guard = snoop::daemon_lifecycle::DaemonLifecycle::new().ensure_running(targets)?;
+    let host = format!("http://127.0.0.1:{}", get_proxy_port());
+    let control = format!("{host}/__snoop/channels");
 
-    // The CLI runs inside the tokio runtime, so this is the async client.
-    let client = reqwest::Client::new();
-    let health = client
-        .get(format!(
-            "http://127.0.0.1:{}/__snoop/health",
-            get_proxy_port()
-        ))
+    // This control traffic is local, not part of the recorded run.
+    let client = reqwest::Client::builder()
+        .no_proxy()
         .timeout(std::time::Duration::from_secs(3))
+        .build()?;
+    let health = client
+        .get(format!("{host}/__snoop/health"))
         .send()
-        .await;
-    manifest.capture_spec = match health {
-        Ok(response) => response
-            .json::<serde_json::Value>()
-            .await
-            .ok()
-            .and_then(|health| health["capture_spec"].as_str().map(str::to_string)),
-        Err(_) => None,
-    };
-    if manifest.capture_spec.is_none() && !stdio {
-        eprintln!(
-            "\x1b[1;33m[snoop capture]\x1b[0m Daemon health gave no capture spec; the run manifest will not record one"
+        .await
+        .context("checking the proxy's capture profile")?
+        .error_for_status()?
+        .json::<serde_json::Value>()
+        .await?;
+    let active: CaptureSpec = serde_json::from_value(health["capture_facets"].clone())
+        .context("the proxy did not report its active capture profile; no command launched")?;
+    if active != capture_spec {
+        bail!(
+            "requested capture profile {capture_spec}, but the proxy is recording {active}; no command launched. Use an unused SNOOP_PORT for a separate proxy"
         );
     }
+
+    let mut manifest = provenance::collect_run_manifest(cmd_args)?;
+    let channel = manifest.run_id.clone();
+    manifest.capture_spec = Some(active.to_string());
     let response = client
         .post(&control)
         .json(&serde_json::json!({"channel": channel, "manifest": manifest}))
@@ -1727,7 +1525,7 @@ async fn capture_harness(
     if allocation["provenance"] != serde_json::json!(true) {
         let _ = release().await;
         bail!(
-            "the running snoop daemon does not attach run manifests; restart it (`snoop stop && snoop start`) and retry"
+            "the running snoop proxy does not attach run manifests; use an unused SNOOP_PORT for a separate proxy"
         );
     }
     let port = allocation["port"]
@@ -1743,7 +1541,7 @@ async fn capture_harness(
             cmd_args.join(" ")
         );
         eprintln!(
-            "\x1b[1;32m[snoop capture]\x1b[0m Capturing on port {port} into {}",
+            "\x1b[1;32m[snoop capture]\x1b[0m Recording ({active}) on port {port} into {}",
             allocation["log_dir"]
                 .as_str()
                 .unwrap_or("the daemon's log directory")
@@ -1763,8 +1561,8 @@ async fn capture_harness(
         Some(snoop::stdio::StdioCaptureOptions {
             log_dir,
             channel: channel.clone(),
-            capture_spec: snoop::capture_spec::CaptureSpec::resolve(targets)?,
-            provenance: Some(manifest.clone()),
+            capture_spec,
+            provenance: Some(manifest),
             stdout_log: stdout_log.clone(),
             install_signal_handlers: true,
         })
@@ -1804,12 +1602,13 @@ fn run_stdio_command(
     targets: Option<&str>,
     log_dir: Option<PathBuf>,
     collect_provenance: bool,
+    stdout_log: Option<PathBuf>,
 ) -> Result<()> {
     if cmd_args.is_empty() {
-        bail!("No command specified for snoop stdio");
+        bail!("No command specified for stdio capture");
     }
     let resolved_dir = log_dir.unwrap_or_else(|| PathBuf::from(get_log_dir()));
-    let capture_spec = snoop::capture_spec::CaptureSpec::resolve(targets)?;
+    let capture_spec = CaptureSpec::resolve(targets)?;
     let provenance = if collect_provenance {
         let mut manifest = provenance::collect_run_manifest(cmd_args)?;
         manifest.capture_spec = Some(capture_spec.to_string());
@@ -1828,7 +1627,7 @@ fn run_stdio_command(
             channel: resolved_channel,
             capture_spec,
             provenance,
-            stdout_log: None,
+            stdout_log,
             install_signal_handlers: true,
         },
     )?;
@@ -1879,307 +1678,297 @@ fn print_output(content: &str) -> Result<()> {
     Ok(())
 }
 
-const RESERVED_SUBCOMMANDS: &[&str] = &[
-    "start",
-    "stop",
-    "status",
-    "live",
-    "daemon",
-    "run",
-    "capture",
-    "stdio",
-    "replay",
-    "diff",
-    "correspond",
-    "tool-contract",
-    "map",
-    "providers",
-    "watch",
-    "envoy",
-    "setup",
-    "db",
-    "parity",
-    "stub",
-    "help",
-    "--help",
-    "-h",
-    "version",
-    "--version",
-    "-V",
-];
-
 #[tokio::main]
 async fn main() -> Result<()> {
-    let raw_args: Vec<String> = std::env::args().skip(1).collect();
-
-    // 1. Try Clap parsing first
-    match (|| -> std::result::Result<Cli, clap::Error> {
-        let mut cmd = Cli::command();
-        snoop::capture_help::install(&mut cmd, &get_log_dir());
-        Cli::from_arg_matches(&cmd.try_get_matches()?)
-    })() {
-        Ok(cli) => match cli.command {
-            Commands::Start { targets } => handle_start(targets.as_deref()),
-            Commands::Stop => handle_stop(),
-            Commands::Status => handle_status(),
-            Commands::Live => live_view(&get_log_dir()),
-            Commands::Daemon {
-                port,
-                log_dir,
-                targets,
-            } => {
-                let dir = log_dir
-                    .map(|p| p.to_string_lossy().to_string())
-                    .unwrap_or_else(get_log_dir);
-                let spec = snoop::capture_spec::CaptureSpec::resolve(targets.as_deref())?;
-                let proxy = Arc::new(ProxyServer::new_with_spec(port, &dir, spec));
-                proxy.enable_state_writing_on_run();
-                proxy.run_until(termination_signal()).await?;
-                Ok(())
-            }
-            Commands::Run {
-                cmd,
-                targets,
-                stdio,
-            } => run_harness(&cmd, targets.as_deref(), stdio),
-            Commands::Capture {
-                cmd,
-                targets,
-                stdout_log,
-                stdio,
-            } => capture_harness(&cmd, targets.as_deref(), stdout_log, stdio).await,
-            Commands::Stdio {
-                channel,
-                targets,
-                log_dir,
-                provenance,
-                cmd,
-            } => run_stdio_command(
-                &cmd,
-                channel.as_deref(),
-                targets.as_deref(),
-                log_dir,
-                provenance,
-            ),
-            Commands::Replay { mode } => match mode {
-                ReplayMode::Wire {
-                    capture,
-                    target_url,
-                } => {
-                    let report =
-                        replay::ReplayEngine::execute_wire_replay(&capture, &target_url, None)
-                            .await?;
-                    let json = serde_json::to_string_pretty(&report)?;
-                    print_output(&json)
+    let mut cmd = Cli::command();
+    snoop::capture_help::install(&mut cmd, &get_log_dir());
+    let cli = Cli::from_arg_matches(&cmd.get_matches()).unwrap_or_else(|err| err.exit());
+    match cli.command {
+        Commands::Status => handle_status(),
+        Commands::Live => live_view(&get_log_dir()),
+        Commands::Daemon {
+            port,
+            log_dir,
+            targets,
+        } => {
+            let dir = log_dir
+                .map(|p| p.to_string_lossy().to_string())
+                .unwrap_or_else(get_log_dir);
+            let spec = snoop::capture_spec::CaptureSpec::resolve(targets.as_deref())?;
+            let proxy = Arc::new(ProxyServer::new_with_spec(port, &dir, spec));
+            proxy.enable_state_writing_on_run();
+            proxy.run_until(termination_signal()).await?;
+            Ok(())
+        }
+        Commands::Capture {
+            cmd,
+            transport,
+            targets,
+            stdout_log,
+            channel,
+            log_dir,
+            provenance,
+        } => {
+            if transport == CaptureTransport::Stdio {
+                run_stdio_command(
+                    &cmd,
+                    channel.as_deref(),
+                    targets.as_deref(),
+                    log_dir,
+                    provenance,
+                    stdout_log,
+                )
+            } else {
+                if channel.is_some() || log_dir.is_some() || provenance {
+                    bail!(
+                        "--channel, --log-dir, and --provenance are only for --transport stdio; network capture uses LOG_DIR and an allocated channel with a run manifest"
+                    );
                 }
-                ReplayMode::Prompts {
-                    source,
-                    synthetic,
-                    harnesses,
-                    out_dir,
-                    dry_run,
-                } => handle_prompt_replay(source, synthetic, &harnesses, &out_dir, dry_run),
-            },
-            Commands::Diff {
-                left,
-                right,
-                policy,
-                semantic,
-                match_by,
+                capture_harness(
+                    &cmd,
+                    targets.as_deref(),
+                    stdout_log,
+                    transport == CaptureTransport::Both,
+                )
+                .await
+            }
+        }
+        Commands::Replay { mode } => match mode {
+            ReplayMode::Wire {
+                capture,
+                target_url,
             } => {
-                let diff_policy = diff::DiffPolicy {
-                    name: policy,
-                    ..Default::default()
-                };
-                let report = if semantic || match_by != "auto" {
-                    let mode: snoop::semantic_diff::MatchMode = match_by.parse()?;
-                    diff::DiffEngine::diff_archives_semantic(&left, &right, &diff_policy, mode)?
-                } else {
-                    diff::DiffEngine::diff_archives(&left, &right, &diff_policy)?
-                };
+                let report =
+                    replay::ReplayEngine::execute_wire_replay(&capture, &target_url, None).await?;
                 let json = serde_json::to_string_pretty(&report)?;
                 print_output(&json)
             }
-            Commands::Correspond {
-                left,
-                right,
-                min_support,
-                pair_by,
-            } => {
-                let left_archive = snoop::store::CaptureArchive::open(&left)?;
-                let right_archive = snoop::store::CaptureArchive::open(&right)?;
-                let mode = match pair_by.as_str() {
-                    "group" => diff::PairMode::Group,
-                    "shared-blob" => diff::PairMode::SharedBlob,
-                    "positional" => diff::PairMode::Positional,
-                    other => {
-                        anyhow::bail!(
-                            "unknown --pair-by {other:?} (expected group, shared-blob, or positional)"
-                        )
-                    }
-                };
-                let (pairs, pairing) =
-                    diff::DiffEngine::pair_corpora_with_mode(&left_archive, &right_archive, mode);
-                let views = pairs
-                    .into_iter()
-                    .map(|(l, r)| snoop::views::correspondence::correspond(&l, &r));
-                let report = snoop::views::correspondence::aggregate(views, min_support);
-                let hint = if mode == diff::PairMode::Group
-                    && pairing.pairs_formed == 0
-                    && pairing.shared_groups == 0
-                {
-                    Some(
-                        "no pairs formed: the archives share no (harness, host, path) groups. \
-                         For cross-dialect correspondence try --pair-by shared-blob",
+            ReplayMode::Prompts {
+                source,
+                synthetic,
+                harnesses,
+                out_dir,
+                dry_run,
+            } => handle_prompt_replay(source, synthetic, &harnesses, &out_dir, dry_run),
+        },
+        Commands::Diff {
+            left,
+            right,
+            policy,
+            semantic,
+            match_by,
+        } => {
+            let diff_policy = diff::DiffPolicy {
+                name: policy,
+                ..Default::default()
+            };
+            let report = if semantic || match_by != "auto" {
+                let mode: snoop::semantic_diff::MatchMode = match_by.parse()?;
+                diff::DiffEngine::diff_archives_semantic(&left, &right, &diff_policy, mode)?
+            } else {
+                diff::DiffEngine::diff_archives(&left, &right, &diff_policy)?
+            };
+            let json = serde_json::to_string_pretty(&report)?;
+            print_output(&json)
+        }
+        Commands::Correspond {
+            left,
+            right,
+            min_support,
+            pair_by,
+        } => {
+            let left_archive = snoop::store::CaptureArchive::open(&left)?;
+            let right_archive = snoop::store::CaptureArchive::open(&right)?;
+            let mode = match pair_by.as_str() {
+                "group" => diff::PairMode::Group,
+                "shared-blob" => diff::PairMode::SharedBlob,
+                "positional" => diff::PairMode::Positional,
+                other => {
+                    anyhow::bail!(
+                        "unknown --pair-by {other:?} (expected group, shared-blob, or positional)"
                     )
-                } else {
-                    None
-                };
-                let doc = serde_json::json!({
-                    "pairing": pairing,
-                    "correspondence": report,
-                    "hint": hint,
-                });
-                let json = serde_json::to_string_pretty(&doc)?;
-                print_output(&json)
-            }
-            Commands::ToolContract { capture } => {
-                // ~/.snoop/providers overrides the embedded definitions but is
-                // only resynced on harness runs; sync it so this view reads
-                // the wire pointers this binary ships.
-                let _ = snoop::interceptor::deploy_interceptor();
-                let archive = snoop::store::CaptureArchive::open(&capture)?;
-                let report = snoop::views::tool_contract::derive(
-                    &archive.records,
-                    std::path::Path::new(&capture),
-                    snoop::provider_matcher::ProviderRegistry::global(),
-                );
-                print_output(&serde_json::to_string_pretty(&report)?)
-            }
-            Commands::Map {
-                control,
-                treatment,
-                rules,
-                pos_control,
-                pos_treatment,
-            } => {
-                let ctrl_path = control
-                    .or(pos_control)
-                    .context("Missing control archive path. Pass via --control <path> or positional argument.")?;
-                let treat_path = treatment
+                }
+            };
+            let (pairs, pairing) =
+                diff::DiffEngine::pair_corpora_with_mode(&left_archive, &right_archive, mode);
+            let views = pairs
+                .into_iter()
+                .map(|(l, r)| snoop::views::correspondence::correspond(&l, &r));
+            let report = snoop::views::correspondence::aggregate(views, min_support);
+            let hint = if mode == diff::PairMode::Group
+                && pairing.pairs_formed == 0
+                && pairing.shared_groups == 0
+            {
+                Some(
+                    "no pairs formed: the archives share no (harness, host, path) groups. \
+                         For cross-dialect correspondence try --pair-by shared-blob",
+                )
+            } else {
+                None
+            };
+            let doc = serde_json::json!({
+                "pairing": pairing,
+                "correspondence": report,
+                "hint": hint,
+            });
+            let json = serde_json::to_string_pretty(&doc)?;
+            print_output(&json)
+        }
+        Commands::ToolContract { capture } => {
+            // ~/.snoop/providers overrides the embedded definitions but is
+            // only resynced on harness runs; sync it so this view reads
+            // the wire pointers this binary ships.
+            let _ = snoop::interceptor::deploy_interceptor();
+            let archive = snoop::store::CaptureArchive::open(&capture)?;
+            let report = snoop::views::tool_contract::derive(
+                &archive.records,
+                std::path::Path::new(&capture),
+                snoop::provider_matcher::ProviderRegistry::global(),
+            );
+            print_output(&serde_json::to_string_pretty(&report)?)
+        }
+        Commands::Map {
+            control,
+            treatment,
+            rules,
+            pos_control,
+            pos_treatment,
+        } => {
+            let ctrl_path = control.or(pos_control).context(
+                "Missing control archive path. Pass via --control <path> or positional argument.",
+            )?;
+            let treat_path = treatment
                     .or(pos_treatment)
                     .context("Missing treatment archive path. Pass via --treatment <path> or positional argument.")?;
 
-                let ruleset = map::AttributionEngine::load_ruleset(&rules)?;
-                let report =
-                    map::AttributionEngine::evaluate_experiment(&ctrl_path, &treat_path, &ruleset)?;
-                let json = serde_json::to_string_pretty(&report)?;
-                print_output(&json)
-            }
-            Commands::Providers { action } => handle_providers(action),
-            Commands::Envoy { action } => handle_envoy(action),
-            Commands::Watch {
-                action,
-                hours,
-                port,
-            } => handle_watch(action, hours, port).await,
-            Commands::Db { action } => {
-                // Exporting reads a capture file and writes a bundle; it never
-                // touches the empirical database.
-                if let DbAction::ExportContract {
-                    capture,
-                    out,
-                    evidence_class,
-                } = &action
-                {
-                    let class = snoop::contract_export::EvidenceClass::parse(evidence_class)?;
-                    let summary = snoop::contract_export::export_capture_with(
-                        std::path::Path::new(capture),
-                        std::path::Path::new(out),
-                        snoop::contract_export::ExportOptions::with_evidence_class(class),
-                    )?;
-                    eprintln!(
-                        "\x1b[1;32m[snoop]\x1b[0m Exported {} exchange(s), {} record(s), {} artifact(s) as {} to {}",
-                        summary.exchanges,
-                        summary.records,
-                        summary.artifacts,
-                        class.as_str(),
-                        out
-                    );
-                    for skipped in &summary.skipped {
-                        eprintln!("\x1b[1;33m[snoop]\x1b[0m skipped {skipped}");
-                    }
-                    return Ok(());
-                }
-                let mut empirical_db = db::EmpiricalDb::open(db_path())?;
-
-                match action {
-                    DbAction::Import { paths, dry_run } => {
-                        let target_paths = if paths.is_empty() {
-                            let mut globbed = Vec::new();
-                            let log_dir = get_log_dir();
-                            if let Ok(entries) = std::fs::read_dir(&log_dir) {
-                                for entry in entries.flatten() {
-                                    if entry.path().extension().and_then(|s| s.to_str())
-                                        == Some("jsonl")
-                                    {
-                                        globbed.push(entry.path());
-                                    }
-                                }
-                            }
-                            globbed
-                        } else {
-                            paths.iter().map(std::path::PathBuf::from).collect()
-                        };
-
-                        let report = empirical_db.import_artifacts(&target_paths, dry_run)?;
-                        println!(
-                            "\x1b[1;32m[snoop db import]\x1b[0m Files processed: {} (Imported: {}, Skipped: {}, Batch duplicates: {}) | Exchanges inserted: {}",
-                            report.total_files,
-                            report.imported_files,
-                            report.skipped_files,
-                            report.duplicates_in_batch,
-                            report.total_exchanges_inserted
-                        );
-                        if !report.failures.is_empty() {
-                            eprintln!("Failures encountered: {:?}", report.failures);
-                            for fail in &report.failures {
-                                if fail.to_lowercase().contains("permission denied")
-                                    || fail.contains("os error 13")
-                                {
-                                    anyhow::bail!(
-                                        "Permission denied accessing capture file: {}",
-                                        fail
-                                    );
-                                }
-                            }
-                        }
-                    }
-                    DbAction::Query { sql } => {
-                        let rows = empirical_db.query(&sql)?;
-                        for r in rows {
-                            println!("{}", r.join(" | "));
-                        }
-                    }
-                    // Handled above, before the database is opened.
-                    DbAction::ExportContract { .. } => unreachable!(),
-                }
-                Ok(())
-            }
-            Commands::Parity {
-                pi_archive,
-                first_party_archive,
-                endpoint,
-            } => {
-                let report = snoop::parity_audit::ParityAuditEngine::audit_paths_with_endpoint(
-                    &pi_archive,
-                    &first_party_archive,
-                    endpoint.as_deref(),
+            let ruleset = map::AttributionEngine::load_ruleset(&rules)?;
+            let report =
+                map::AttributionEngine::evaluate_experiment(&ctrl_path, &treat_path, &ruleset)?;
+            let json = serde_json::to_string_pretty(&report)?;
+            print_output(&json)
+        }
+        Commands::Providers { action } => handle_providers(action),
+        Commands::Envoy { action } => handle_envoy(action),
+        Commands::Watch {
+            action,
+            hours,
+            port,
+        } => handle_watch(action, hours, port).await,
+        Commands::Db { action } => {
+            // Exporting reads a capture file and writes a bundle; it never
+            // touches the empirical database.
+            if let DbAction::ExportContract {
+                capture,
+                out,
+                evidence_class,
+            } = &action
+            {
+                let class = snoop::contract_export::EvidenceClass::parse(evidence_class)?;
+                let summary = snoop::contract_export::export_capture_with(
+                    std::path::Path::new(capture),
+                    std::path::Path::new(out),
+                    snoop::contract_export::ExportOptions::with_evidence_class(class),
                 )?;
-                let json = serde_json::to_string_pretty(&report)?;
-                print_output(&json)
+                eprintln!(
+                    "\x1b[1;32m[snoop]\x1b[0m Exported {} exchange(s), {} record(s), {} artifact(s) as {} to {}",
+                    summary.exchanges,
+                    summary.records,
+                    summary.artifacts,
+                    class.as_str(),
+                    out
+                );
+                for skipped in &summary.skipped {
+                    eprintln!("\x1b[1;33m[snoop]\x1b[0m skipped {skipped}");
+                }
+                return Ok(());
             }
-            Commands::Stub {
+            let mut empirical_db = db::EmpiricalDb::open(db_path())?;
+
+            match action {
+                DbAction::Import { paths, dry_run } => {
+                    let target_paths = if paths.is_empty() {
+                        let mut globbed = Vec::new();
+                        let log_dir = get_log_dir();
+                        if let Ok(entries) = std::fs::read_dir(&log_dir) {
+                            for entry in entries.flatten() {
+                                if entry.path().extension().and_then(|s| s.to_str())
+                                    == Some("jsonl")
+                                {
+                                    globbed.push(entry.path());
+                                }
+                            }
+                        }
+                        globbed
+                    } else {
+                        paths.iter().map(std::path::PathBuf::from).collect()
+                    };
+
+                    let report = empirical_db.import_artifacts(&target_paths, dry_run)?;
+                    println!(
+                        "\x1b[1;32m[snoop db import]\x1b[0m Files processed: {} (Imported: {}, Skipped: {}, Batch duplicates: {}) | Exchanges inserted: {}",
+                        report.total_files,
+                        report.imported_files,
+                        report.skipped_files,
+                        report.duplicates_in_batch,
+                        report.total_exchanges_inserted
+                    );
+                    if !report.failures.is_empty() {
+                        eprintln!("Failures encountered: {:?}", report.failures);
+                        for fail in &report.failures {
+                            if fail.to_lowercase().contains("permission denied")
+                                || fail.contains("os error 13")
+                            {
+                                anyhow::bail!("Permission denied accessing capture file: {}", fail);
+                            }
+                        }
+                    }
+                }
+                DbAction::Query { sql } => {
+                    let rows = empirical_db.query(&sql)?;
+                    for r in rows {
+                        println!("{}", r.join(" | "));
+                    }
+                }
+                // Handled above, before the database is opened.
+                DbAction::ExportContract { .. } => unreachable!(),
+            }
+            Ok(())
+        }
+        Commands::Parity {
+            pi_archive,
+            first_party_archive,
+            endpoint,
+        } => {
+            let report = snoop::parity_audit::ParityAuditEngine::audit_paths_with_endpoint(
+                &pi_archive,
+                &first_party_archive,
+                endpoint.as_deref(),
+            )?;
+            let json = serde_json::to_string_pretty(&report)?;
+            print_output(&json)
+        }
+        Commands::Stub {
+            listen,
+            cassette,
+            only,
+            encode,
+            status,
+            body,
+            truncate_after,
+            drop_terminator,
+            headers,
+            ws_close,
+            ws_eof,
+            accept_extensions,
+            delay,
+            speed,
+            allow_recorder_view_body,
+        } => {
+            let headers = headers
+                .iter()
+                .map(|raw| snoop::stub::parse_header_flag(raw))
+                .collect::<Result<Vec<_>>>()?;
+            let args = snoop::stub::StubArgs {
                 listen,
                 cassette,
                 only,
@@ -2192,78 +1981,36 @@ async fn main() -> Result<()> {
                 ws_close,
                 ws_eof,
                 accept_extensions,
-                delay,
+                delay_ms: delay,
                 speed,
-                allow_recorder_view_body,
-            } => {
-                let headers = headers
-                    .iter()
-                    .map(|raw| snoop::stub::parse_header_flag(raw))
-                    .collect::<Result<Vec<_>>>()?;
-                let args = snoop::stub::StubArgs {
-                    listen,
-                    cassette,
-                    only,
-                    encode,
-                    status,
-                    body,
-                    truncate_after,
-                    drop_terminator,
-                    headers,
-                    ws_close,
-                    ws_eof,
-                    accept_extensions,
-                    delay_ms: delay,
-                    speed,
-                };
-                let mut opts = snoop::stub::CassetteOptions::from_env();
-                opts.allow_recorder_view_body |= allow_recorder_view_body;
-                snoop::stub::run_with_options(args, opts).await
-            }
-            Commands::Setup => {
-                let stdin = std::io::stdin();
-                let mut reader = stdin.lock();
-                let mut stdout = std::io::stdout();
-                let home = dirs::home_dir().context("no home directory")?;
-                let mut host = snoop::setup::LiveSetupHost;
-                snoop::setup::run_wizard(&mut reader, &mut stdout, &home, &mut host)
-            }
-            Commands::Help { command } => {
-                if command.is_empty() {
-                    print!("{}", snoop::capture_help::after_help(&get_log_dir()));
-                    Ok(())
-                } else {
-                    let mut cmd = Cli::command();
-                    snoop::capture_help::install(&mut cmd, &get_log_dir());
-                    let mut args = vec!["snoop".to_string()];
-                    args.extend(command);
-                    args.push("--help".to_string());
-                    if let Err(err) = cmd.try_get_matches_from(args) {
-                        err.exit();
-                    }
-                    Ok(())
+            };
+            let mut opts = snoop::stub::CassetteOptions::from_env();
+            opts.allow_recorder_view_body |= allow_recorder_view_body;
+            snoop::stub::run_with_options(args, opts).await
+        }
+        Commands::Setup => {
+            let stdin = std::io::stdin();
+            let mut reader = stdin.lock();
+            let mut stdout = std::io::stdout();
+            let home = dirs::home_dir().context("no home directory")?;
+            let mut host = snoop::setup::LiveSetupHost;
+            snoop::setup::run_wizard(&mut reader, &mut stdout, &home, &mut host)
+        }
+        Commands::Help { command } => {
+            if command.is_empty() {
+                print!("{}", snoop::capture_help::after_help(&get_log_dir()));
+                Ok(())
+            } else {
+                let mut cmd = Cli::command();
+                snoop::capture_help::install(&mut cmd, &get_log_dir());
+                let mut args = vec!["snoop".to_string()];
+                args.extend(command);
+                args.push("--help".to_string());
+                if let Err(err) = cmd.try_get_matches_from(args) {
+                    err.exit();
                 }
+                Ok(())
             }
-        },
-        Err(err) => {
-            // `snoop <subcommand> --help` surfaces here as clap's DisplayHelp
-            // "error"; print the help instead of executing the word as a
-            // harness binary.
-            if matches!(
-                err.kind(),
-                clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion
-            ) {
-                err.exit();
-            }
-            // 2. Convenience fallback: `snoop pi -p "hi"`
-            if !raw_args.is_empty() {
-                let first = raw_args[0].as_str();
-                if !RESERVED_SUBCOMMANDS.contains(&first) && !first.starts_with('-') {
-                    return run_harness(&raw_args, None, false);
-                }
-            }
-            // Output standard Clap error / help
-            err.exit();
         }
     }
 }
@@ -2293,7 +2040,7 @@ mod tests {
         assert!(guide.contains(&root));
         assert!(guide.contains("capture_<YYYYmmdd_HHMMSS>.jsonl"));
         assert!(guide.contains("MODES"));
-        for name in ["run", "start", "capture", "stdio", "watch"] {
+        for name in ["capture", "watch"] {
             let sub = cmd.find_subcommand(name).unwrap();
             let after = sub.get_after_help().unwrap().to_string();
             assert!(after.contains(&root), "{name} help missing {root}");
@@ -2314,85 +2061,24 @@ mod tests {
 
     #[test]
     fn test_cli_subcommand_reachability() {
-        let capture_cli =
-            Cli::try_parse_from(["snoop", "capture", "--", "pi", "-p", "hi"]).unwrap();
-        match capture_cli.command {
-            Commands::Capture {
-                cmd,
-                targets,
-                stdout_log,
-                stdio,
-            } => {
-                assert_eq!(cmd, vec!["pi", "-p", "hi"]);
-                assert_eq!(targets, None);
-                assert_eq!(stdout_log, None);
-                assert!(!stdio);
-            }
-            _ => panic!("Expected Capture subcommand"),
+        for (flags, expected) in [
+            (&[][..], CaptureTransport::Network),
+            (&["--transport", "stdio"][..], CaptureTransport::Stdio),
+            (&["--transport", "both"][..], CaptureTransport::Both),
+        ] {
+            let mut args = vec!["snoop", "capture"];
+            args.extend(flags);
+            args.extend(["--stdout-log", "run/stdout.ndjson", "--", "agy", "-p", "hi"]);
+            let cli = Cli::try_parse_from(args).unwrap();
+            assert!(matches!(
+                cli.command,
+                Commands::Capture { cmd, transport, stdout_log, .. }
+                    if transport == expected && cmd == ["agy", "-p", "hi"]
+                        && stdout_log == Some(PathBuf::from("run/stdout.ndjson"))
+            ));
         }
-        let logged = Cli::try_parse_from([
-            "snoop",
-            "capture",
-            "--stdout-log",
-            "run/stdout.ndjson",
-            "--",
-            "agy",
-            "-p",
-            "hi",
-        ])
-        .unwrap();
-        match logged.command {
-            Commands::Capture {
-                cmd,
-                stdout_log,
-                stdio,
-                ..
-            } => {
-                assert_eq!(cmd, vec!["agy", "-p", "hi"]);
-                assert_eq!(stdout_log, Some(PathBuf::from("run/stdout.ndjson")));
-                assert!(!stdio);
-            }
-            _ => panic!("Expected Capture subcommand"),
-        }
-
-        let stdio_cli = Cli::try_parse_from([
-            "snoop",
-            "stdio",
-            "--channel",
-            "agy",
-            "--targets",
-            "redacted",
-            "--",
-            "agy",
-            "acp",
-        ])
-        .unwrap();
-        match stdio_cli.command {
-            Commands::Stdio {
-                channel,
-                targets,
-                log_dir,
-                provenance,
-                cmd,
-            } => {
-                assert_eq!(channel.as_deref(), Some("agy"));
-                assert_eq!(targets.as_deref(), Some("redacted"));
-                assert_eq!(log_dir, None);
-                assert!(!provenance);
-                assert_eq!(cmd, vec!["agy", "acp"]);
-            }
-            _ => panic!("Expected Stdio subcommand"),
-        }
-
-        let cap_stdio_cli =
-            Cli::try_parse_from(["snoop", "capture", "--stdio", "--", "agy", "acp"]).unwrap();
-        match cap_stdio_cli.command {
-            Commands::Capture { cmd, stdio, .. } => {
-                assert_eq!(cmd, vec!["agy", "acp"]);
-                assert!(stdio);
-            }
-            _ => panic!("Expected Capture subcommand"),
-        }
+        assert!(Cli::try_parse_from(["snoop", "capture", "--stdio", "--", "agy"]).is_err());
+        assert!(Cli::try_parse_from(["snoop", "capture", "agy"]).is_err());
 
         let replay_cli = Cli::try_parse_from([
             "snoop",

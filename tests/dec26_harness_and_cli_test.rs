@@ -49,11 +49,7 @@ fn cli_help_exposes_user_facing_tools_and_keeps_internal_daemons_hidden() {
         "envoy",
         "watch",
         "live",
-        "run",
         "capture",
-        "stdio",
-        "start",
-        "stop",
         "tool-contract",
         "diff",
         "correspond",
@@ -1107,6 +1103,8 @@ sys.stdout.flush()
 "#;
     let mut child = Command::new(env!("CARGO_BIN_EXE_snoop"))
         .args([
+            "capture",
+            "--transport",
             "stdio",
             "--channel",
             "grok",
@@ -1121,7 +1119,7 @@ sys.stdout.flush()
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("spawn snoop stdio");
+        .expect("spawn stdio capture");
     {
         let mut child_in = child.stdin.take().unwrap();
         child_in.write_all(stdin_data).unwrap();

@@ -103,9 +103,11 @@ fn mcp_ndjson_roundtrip_is_byte_transparent_and_pairs_exchanges() {
     let direct_out = direct.wait_with_output().unwrap();
     assert!(direct_out.status.success());
 
-    // Wrapped execution through `snoop stdio`
+    // Wrapped execution through `snoop capture --transport stdio`
     let mut wrapped = Command::new(snoop_bin())
         .args([
+            "capture",
+            "--transport",
             "stdio",
             "--log-dir",
             tmp.path().to_str().unwrap(),
@@ -305,6 +307,8 @@ for raw in sys.stdin:
 
     let mut child = Command::new(snoop_bin())
         .args([
+            "capture",
+            "--transport",
             "stdio",
             "--log-dir",
             tmp.path().to_str().unwrap(),
@@ -490,6 +494,8 @@ while True:
 
     let mut child = Command::new(snoop_bin())
         .args([
+            "capture",
+            "--transport",
             "stdio",
             "--log-dir",
             tmp.path().to_str().unwrap(),
@@ -557,6 +563,8 @@ fn child_exit_with_open_parent_stdin_does_not_hang_and_unanswered_rpc_is_flagged
     // Case A: Parent keeps stdin pipe open while child prints and exits immediately.
     let mut child = Command::new(snoop_bin())
         .args([
+            "capture",
+            "--transport",
             "stdio",
             "--log-dir",
             tmp.path().to_str().unwrap(),
@@ -582,7 +590,7 @@ fn child_exit_with_open_parent_stdin_does_not_hang_and_unanswered_rpc_is_flagged
         }
         assert!(
             Instant::now() < deadline,
-            "snoop stdio hung waiting on open parent stdin after child exited"
+            "stdio capture hung waiting on open parent stdin after child exited"
         );
         std::thread::sleep(Duration::from_millis(20));
     };
@@ -610,6 +618,8 @@ fn child_exit_with_open_parent_stdin_does_not_hang_and_unanswered_rpc_is_flagged
     // Case B: Child crashes mid-request (exit 7) without answering RPC id 99.
     let mut crash_child = Command::new(snoop_bin())
         .args([
+            "capture",
+            "--transport",
             "stdio",
             "--log-dir",
             tmp.path().to_str().unwrap(),
@@ -693,6 +703,8 @@ while True:
 
     let mut child = Command::new(snoop_bin())
         .args([
+            "capture",
+            "--transport",
             "stdio",
             "--log-dir",
             tmp.path().to_str().unwrap(),
@@ -736,7 +748,7 @@ while True:
         }
         assert!(
             Instant::now() < deadline,
-            "snoop stdio did not exit on SIGTERM"
+            "stdio capture did not exit on SIGTERM"
         );
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -776,7 +788,7 @@ fn bodyless_stdio_profiles_do_not_copy_rpc_payloads_to_disk() {
     for profile in ["shape", "minimal"] {
         let tmp = tempfile::tempdir().unwrap();
         let mut child = Command::new(snoop_bin())
-            .args(["stdio", "--log-dir"])
+            .args(["capture", "--transport", "stdio", "--log-dir"])
             .arg(tmp.path())
             .args(["--channel", "demo", "--targets", profile, "--", "python3"])
             .arg(repo_root().join("tests/support/mcp_server.py"))
@@ -841,6 +853,8 @@ for raw in sys.stdin:
         );
         let mut cmd = Command::new(snoop_bin());
         cmd.args([
+            "capture",
+            "--transport",
             "stdio",
             "--log-dir",
             tmp.path().to_str().unwrap(),
@@ -946,7 +960,7 @@ for raw in sys.stdin:
         "secret should be redacted in request body: {red_serialized}"
     );
 
-    // 5. `snoop capture --stdio` captures BOTH stdio JSON-RPC AND outbound HTTP
+    // 5. `snoop capture --transport both` records stdio JSON-RPC and outbound HTTP
     // under the same run_<uuid> channel and pinned RunManifest!
     let upstream_listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let upstream_port = upstream_listener.local_addr().unwrap().port();
@@ -997,7 +1011,8 @@ sys.stdout.flush()
         .env("SNOOP_POOL_SIZE", "2")
         .args([
             "capture",
-            "--stdio",
+            "--transport",
+            "both",
             "--",
             "python3",
             "-u",
@@ -1172,6 +1187,8 @@ for raw in sys.stdin:
 
     let mut child = Command::new(snoop_bin())
         .args([
+            "capture",
+            "--transport",
             "stdio",
             "--log-dir",
             tmp.path().to_str().unwrap(),
@@ -1252,7 +1269,7 @@ for raw in sys.stdin:
     let out = child.wait_with_output().unwrap();
     assert!(
         out.status.success(),
-        "snoop stdio failed: {}",
+        "stdio capture failed: {}",
         String::from_utf8_lossy(&out.stderr)
     );
     // Downstream stdout remains byte-transparent (child receives/emits real tokens on the wire).
@@ -1399,6 +1416,8 @@ while True:
 
     let mut child = Command::new(snoop_bin())
         .args([
+            "capture",
+            "--transport",
             "stdio",
             "--log-dir",
             tmp.path().to_str().unwrap(),

@@ -61,11 +61,11 @@ A scripted scenario run through the proxy to elicit specific behavior, identifie
 _Avoid_: test (tests live in `tests/`), experiment (a parity-engine word).
 
 **Run / run manifest**
-When snoop *launched* the harness (`snoop capture <harness>`), the run is that launch and the manifest is its provenance: `harness_name`, `harness_version`, `executable_path`, `libraries`, `snoop_version`, `capture_schema`, `redaction_policy`, `harness_config`, `capture_spec`. Provenance beats channel beats wire label for run identity. Secret values in `harness_config` are hashed, never stored.
+When snoop *launched* the harness (`snoop capture -- <harness>`), the run is that launch and the manifest is its provenance: `harness_name`, `harness_version`, `executable_path`, `libraries`, `snoop_version`, `capture_schema`, `redaction_policy`, `harness_config`, `capture_spec`. Provenance beats channel beats wire label for run identity. Secret values in `harness_config` are hashed, never stored.
 _Avoid_: session (a harness concept), job.
 
 **Daemon**
-A long-lived proxy on one `SNOOP_PORT`. Port-scoped: `snoop stop` stops only that port's daemon, and `daemon-state.json` names only the *last* daemon started, so parallel daemons on other ports survive. Ends open WebSocket sessions gracefully on SIGTERM so the last turn is written.
+An internal proxy process on one `SNOOP_PORT`. Capture and prompt replay stop only the proxy they spawn. The shared `daemon-state.json` names the last daemon started, not its owner. SIGTERM flushes open WebSocket sessions before exit.
 _Avoid_: server, service, proxy (the proxy is what a daemon *runs*).
 
 **Interceptor / hook**
@@ -79,8 +79,8 @@ Daemon ingress forms (`src/proxy.rs`, `pipeline.rs`, `websocket.rs`):
 5. WebSocket `Upgrade` relayed inside (2) and on (3).
 
 Client injection (`src/harness_runner.rs`, `main.rs`):
-- `snoop capture <harness>` and `snoop run <cmd>` both go through `HarnessRunner::run_command`: deploy `~/.snoop/snoop-hook.cjs`, `NODE_OPTIONS=-r <hook>`, then the overlay for the harness spec — `HTTPS_PROXY`/`HTTP_PROXY`/`WSS_PROXY`/`NO_PROXY=` when `honors_proxy_env`, CA trust by `trust_mode` (`Node` → `NODE_EXTRA_CA_CERTS`, `Ssl` → `SSL_CERT_FILE`, `Both`, `None`), `SNOOP_PORT`, `SNOOP_CHANNEL`. **No base URLs** (`include_base_urls = false`). `capture` also pins a run manifest.
-- `eval $(snoop start)` (`handle_start`) prints the same exports into the current shell **plus** `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL` (`/v1`) / `GEMINI_BASE_URL` / `OLLAMA_HOST` → the proxy (`include_base_urls = true`). Every later child of that shell is instrumented; shell-scoped, not system-wide.
+- Network capture goes through `HarnessRunner::run_command`: deploy the Node preload and pass the child proxy, trust, port, and channel settings. It pins a run manifest and does not override provider base URLs. Capture a child shell to instrument later commands launched in that shell; the parent environment is untouched.
+- Stdio-only capture launches a wrapped child without deploying the proxy overlay. Combined capture applies the network overlay and also records the child's pipes under the run ID.
 - `snoop-hook.cjs` (Node only, loaded by the preload) wraps `globalThis.fetch` and `https.request`; for provider hosts it rewrites to ingress (3) and adds `X-Snoop-Channel`. This is why Node `fetch`/undici is covered although it ignores `HTTPS_PROXY`.
 - Harness `extra_env`: opencode gets `OPENCODE_CONFIG_CONTENT` pointing its provider baseURLs at the proxy; Muse 1.4 required a `ca_bundle` setting; see the [Muse version notes](docs/muse-harness.md).
 - Manual: `curl -x http://127.0.0.1:<port> --cacert ~/.snoop/ca-bundle.crt`, or set a provider base URL yourself.
