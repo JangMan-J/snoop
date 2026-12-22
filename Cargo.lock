@@ -1226,6 +1226,48 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175"
 
 [[package]]
+name = "llm-snoop"
+version = "0.11.1"
+dependencies = [
+ "anyhow",
+ "base64",
+ "brotli 9.1.6",
+ "bytes",
+ "chrono",
+ "clap",
+ "crossterm",
+ "dirs",
+ "flate2",
+ "futures-util",
+ "http",
+ "http-body",
+ "http-body-util",
+ "httparse",
+ "hyper",
+ "hyper-util",
+ "libc",
+ "rcgen",
+ "reqwest",
+ "rusqlite",
+ "rustls",
+ "rustls-pemfile",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2",
+ "similar",
+ "tempfile",
+ "tokio",
+ "tokio-rustls",
+ "tower-service",
+ "unicode-width",
+ "url",
+ "uuid",
+ "walkdir",
+ "zstd",
+]
+
+[[package]]
 name = "lock_api"
 version = "0.4.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1969,47 +2011,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ed6a63f02c8539c91a8685a86f4099661ba3da017932f6ebbea6de3f0fa7c90"
 
 [[package]]
-name = "snoop"
-version = "0.11.0"
-dependencies = [
- "anyhow",
- "base64",
- "brotli 9.1.6",
- "bytes",
- "chrono",
- "clap",
- "crossterm",
- "dirs",
- "flate2",
- "futures-util",
- "http",
- "http-body",
- "http-body-util",
- "httparse",
- "hyper",
- "hyper-util",
- "libc",
- "rcgen",
- "reqwest",
- "rusqlite",
- "rustls",
- "rustls-pemfile",
- "serde",
- "serde_json",
- "sha1",
- "sha2",
- "similar",
- "tempfile",
- "tokio",
- "tokio-rustls",
- "tower-service",
- "url",
- "uuid",
- "walkdir",
- "zstd",
-]
-
-[[package]]
 name = "socket2"
 version = "0.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2352,6 +2353,12 @@ name = "unicode-segmentation"
 version = "1.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
+
+[[package]]
+name = "unicode-width"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
 name = "untrusted"
