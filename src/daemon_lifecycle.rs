@@ -117,7 +117,7 @@ fn kill_daemon_pid(pid: u64) -> bool {
 }
 
 /// Pid reported by the snoop daemon answering `/__snoop/health` on `port`.
-fn health_pid(port: u16) -> Option<u64> {
+pub fn health_pid(port: u16) -> Option<u64> {
     let addr = format!("127.0.0.1:{port}").parse().ok()?;
     let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(200)).ok()?;
     stream
@@ -130,7 +130,10 @@ fn health_pid(port: u16) -> Option<u64> {
         .ok()?;
     let mut buf = String::new();
     stream.read_to_string(&mut buf).ok()?;
-    let body = buf.split("\r\n\r\n").nth(1)?;
+    let (head, body) = buf.split_once("\r\n\r\n")?;
+    if head.split_whitespace().nth(1) != Some("200") {
+        return None;
+    }
     let health: serde_json::Value = serde_json::from_str(body.trim()).ok()?;
     health.get("pid")?.as_u64()
 }

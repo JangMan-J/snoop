@@ -4,7 +4,16 @@ use std::process::Command;
 use chrono::{Duration, Utc};
 use serde_json::Value;
 use snoop::models::{CaptureRecord, RequestLogRecord};
-use snoop::watch::{WatchEndpoint, WatchState};
+use snoop::watch::{RecordingFeedback, RecordingRoute, WatchEndpoint, WatchState};
+
+#[test]
+fn a_ready_recorder_shows_watching_before_the_first_exchange() {
+    let feedback = RecordingFeedback {
+        route: RecordingRoute::ProxyListening,
+        last_exchanges: Default::default(),
+    };
+    assert_eq!(feedback.provider_status("demo"), "watching");
+}
 
 fn append(dir: &Path, port: u16, host: &str, timestamp: chrono::DateTime<Utc>) {
     use std::io::Write;

@@ -11,7 +11,7 @@ use crate::capture_sink::CaptureSink;
 use crate::pi_store::PiStore;
 use crate::provider_matcher::{ProviderDefinition, ProviderRegistry};
 use crate::provider_sync::{Reconciliation, reconcile};
-use crate::proxy::{capture_jsonl_glob, capture_jsonl_template};
+use crate::proxy::capture_jsonl_glob;
 
 /// `request.target_host`. The capture path is not split by host.
 pub const HOST_FILTER: &str = "request.target_host";
@@ -133,16 +133,6 @@ fn nest_watch(mut sub: clap::Command, name: &str, after: &str) -> clap::Command 
         sub = sub.mut_subcommand("on", |child| child.after_help(after.to_string()));
     }
     sub
-}
-
-/// Two stderr lines: the jsonl template and the sidecar directory.
-pub fn capture_notice(base_dir: &str, port: u16) -> String {
-    let files = capture_jsonl_template(base_dir, port, "<channel>");
-    let sidecars = CaptureSink::sidecar_dir_for(base_dir);
-    format!(
-        "[snoop] captures: {files}\n[snoop] sidecars: {} (channel is X-Snoop-Channel or default; ws-raw writes <exchange_id>.ws.jsonl; facets body, http-raw, ws-raw)",
-        sidecars.display()
-    )
 }
 
 /// Wire format of one watched provider, derived from reconcile.
@@ -342,7 +332,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn help_and_notice_contain_the_computed_root() {
+    fn help_contains_the_computed_root() {
         let root = "/tmp/snoop-capture-help-root";
         let help = after_help(root);
         assert!(help.contains(&format!("Resolved capture root: {root}")));
@@ -354,12 +344,6 @@ mod tests {
         assert!(help.contains("snoop db import"));
         assert!(help.contains("ws-raw"));
         assert!(help.contains("stdio-raw"));
-        let notice = capture_notice(root, 9999);
-        assert!(notice.contains(&format!(
-            "{root}/9999/<channel>/capture_<YYYYmmdd_HHMMSS>.jsonl"
-        )));
-        assert!(notice.contains(&format!("{root}/sidecars")));
-        assert_eq!(notice.lines().count(), 2);
         let readme = include_str!("../README.md");
         assert!(
             readme.contains(LAYOUT_RULES),

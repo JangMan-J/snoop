@@ -122,7 +122,7 @@ impl Picker {
 pub struct PickerStatus {
     timer: String,
     saved: BTreeSet<String>,
-    active: bool,
+    port: u16,
     feedback: RecordingFeedback,
     capture_glob: String,
 }
@@ -146,7 +146,7 @@ impl PickerStatus {
                 state.describe_window(now)
             ),
             saved: state.providers(),
-            active: state.is_active(now),
+            port: state.port,
             feedback,
             capture_glob,
         }
@@ -154,12 +154,12 @@ impl PickerStatus {
 }
 
 /// Preview selection changes immediately; apply only on an explicit action.
-/// The screen stays open after applying so the recorder can be observed live.
+/// Returns whether a change was applied so the caller can print a receipt.
 pub fn run(
     picker: &mut Picker,
     mut read_status: impl FnMut() -> anyhow::Result<PickerStatus>,
     mut apply: impl FnMut(Vec<WatchEndpoint>, bool) -> anyhow::Result<()>,
-) -> anyhow::Result<()> {
+) -> anyhow::Result<bool> {
     use crossterm::{
         cursor,
         event::{self, Event},
@@ -240,7 +240,7 @@ pub fn run(
         let saved_line = format!(
             "Saved: {} · {}",
             status.saved.len(),
-            status.feedback.route.description()
+            status.feedback.route.description(status.port)
         );
         // On a six-line terminal reserve one line for the list and two for keys.
         let recorder_line = if max_rows < 7 {
@@ -255,13 +255,8 @@ pub fn run(
         if max_rows >= 7 {
             if let Some(note) = action_note.as_deref() {
                 put_row(&mut out, &mut line, note, false)?;
-            } else if max_rows >= 12 && status.active {
-                put_row(
-                    &mut out,
-                    &mut line,
-                    "To verify: make a request in your client; saved exchanges appear here.",
-                    false,
-                )?;
+            } else if let Some(hint) = status.feedback.route.launch_hint() {
+                put_row(&mut out, &mut line, hint, false)?;
             }
         }
         if max_rows >= 12 {
@@ -350,7 +345,7 @@ pub fn run(
         put_row(
             &mut out,
             &mut line,
-            "Enter apply  r apply + reset timer",
+            "Enter apply & exit  r reset timer & exit",
             false,
         )?;
         out.flush()?;
@@ -369,28 +364,19 @@ pub fn run(
                     }
                     continue;
                 }
-                Outcome::Quit => return Ok(()),
+                Outcome::Quit => return Ok(false),
                 Outcome::Apply => (picker.endpoints(), false),
                 Outcome::ResetTimer => (picker.endpoints(), true),
                 Outcome::DisableAll => (Vec::new(), false),
             };
-            let note = if endpoints.is_empty() {
-                "Recording stopped"
-            } else if reset {
-                "Selection applied; timer reset"
-            } else {
-                "Selection applied"
-            };
-            let result = apply(endpoints, reset);
-            status = read_status()?;
-            next_check = Instant::now() + tick;
-            action_note = Some(match result {
-                Ok(()) => {
-                    picker.selected.clone_from(&status.saved);
-                    note.into()
+            match apply(endpoints, reset) {
+                Ok(()) => return Ok(true),
+                Err(err) => {
+                    status = read_status()?;
+                    next_check = Instant::now() + tick;
+                    action_note = Some(format!("Could not finish applying: {err:#}"));
                 }
-                Err(err) => format!("Could not finish applying: {err:#}"),
-            });
+            }
         }
     }
 }

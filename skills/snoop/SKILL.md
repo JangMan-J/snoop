@@ -29,7 +29,7 @@ snoop watch --json
 snoop watch off [provider...]
 ```
 
-`snoop watch` shows the recording timer, active route, capture paths, and recent saved exchanges live. Toggling a provider only previews a change. `Enter` applies it and keeps the screen open; `r` also resets the timer. `snoop watch --json` provides a read-only snapshot for scripts. Verify with a real client request and `snoop live`; an idle recorder alone proves neither successful routing nor failure.
+`snoop watch` shows the recording timer, active route, capture paths, and recent saved exchanges live. Toggling a provider only previews a change. `Enter` applies the selection, prints the listening status, and returns to the shell; `r` also resets the timer. For the local proxy, start or restart the client after applying. Reopen `snoop watch` later to inspect saved exchanges. `snoop watch --json` provides a read-only snapshot for scripts. Verify with a real client request and `snoop live`; an idle recorder alone proves neither successful routing nor failure.
 
 Watch uses the local proxy when Envoy is off. If Envoy is on, split DNS routes configured API hosts through Envoy even when recording is off. Read watched traffic under `watch/443/`, or use `snoop envoy off` to detach split DNS before a command-scoped network capture. Stop background recording with `snoop watch off`; that leaves Envoy routing alone.
 

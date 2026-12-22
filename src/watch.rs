@@ -234,16 +234,28 @@ pub enum RecordingRoute {
 }
 
 impl RecordingRoute {
-    pub fn description(self) -> &'static str {
+    pub fn description(self, port: u16) -> String {
         match self {
-            Self::Off => "recording off",
-            Self::TimerExpired => "recording paused (timer expired)",
-            Self::ProxyListening => "watch proxy socket listening",
-            Self::ProxyServiceRunning => "watch proxy service running",
-            Self::ProxyUnavailable => "watch proxy not running",
+            Self::ProxyListening => return format!("Now listening on http://127.0.0.1:{port}"),
+            Self::ProxyServiceRunning => {
+                return format!("Watch proxy did not answer at http://127.0.0.1:{port}");
+            }
+            Self::Off => "Recording off",
+            Self::TimerExpired => "Recording paused (timer expired)",
+            Self::ProxyUnavailable => "Watch proxy not running",
             Self::EnvoyRecorderAvailable => "Envoy and recorder available",
             Self::EnvoyUnavailable => "Envoy not ready",
             Self::EnvoyRecorderUnavailable => "Envoy ready, watch recorder unavailable",
+        }
+        .into()
+    }
+
+    pub fn launch_hint(self) -> Option<&'static str> {
+        match self {
+            Self::ProxyListening => {
+                Some("Launch or restart your client to pick up the proxy settings.")
+            }
+            _ => None,
         }
     }
 }
@@ -328,7 +340,8 @@ impl RecordingFeedback {
         }
         match self.route {
             RecordingRoute::Off | RecordingRoute::TimerExpired => "not recording",
-            _ => "no recent capture found",
+            RecordingRoute::ProxyListening | RecordingRoute::EnvoyRecorderAvailable => "watching",
+            _ => "selected",
         }
         .into()
     }
@@ -943,6 +956,70 @@ pub fn disable_and_stop_units(port: u16) {
 
 pub fn service_active() -> bool {
     systemctl(&["is-active", "--quiet", UNIT_NAME])
+}
+
+pub fn service_pid() -> Option<u64> {
+    let result = std::process::Command::new("systemctl")
+        .args(["--user", "show", "--property=MainPID", "--value", UNIT_NAME])
+        .output()
+        .ok()?;
+    if !result.status.success() {
+        return None;
+    }
+    let pid = std::str::from_utf8(&result.stdout)
+        .ok()?
+        .trim()
+        .parse()
+        .ok()?;
+    (pid != 0).then_some(pid)
+}
+
+/// Check what an ordinary new Fish would actually export, not just what
+/// Snoop attempted to set in its universal scope. Only run on apply.
+pub fn fish_launch_check(port: u16, watch_file: &Path) -> &'static str {
+    if std::env::var("SNOOP_WATCH_NO_ENV").is_ok_and(|v| v == "1") {
+        return "Automatic shell environment export is disabled.";
+    }
+    let output = std::process::Command::new("timeout")
+        .args(["-k", "1s", "2s", "fish", "-c", "exec env -0"])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output();
+    let Ok(output) = output else {
+        return "Could not check a new Fish shell.";
+    };
+    let Ok(env) = std::str::from_utf8(&output.stdout) else {
+        return "Could not check a new Fish shell.";
+    };
+    if !output.status.success() {
+        return "Could not check a new Fish shell.";
+    }
+    let value = |key| {
+        env.split('\0')
+            .filter_map(|entry| entry.split_once('='))
+            .find(|(name, _)| *name == key)
+            .map(|(_, value)| value)
+    };
+    for (key, expected) in env_values(port, watch_file) {
+        if matches!(
+            key,
+            "HTTPS_PROXY" | "WSS_PROXY" | "SNOOP_PORT" | WATCH_FILE_ENV
+        ) && value(key) != Some(expected.as_str())
+        {
+            return "New Fish shells did not get all watch proxy settings.";
+        }
+    }
+    let hook = crate::interceptor::interceptor_path();
+    let hook = hook.to_string_lossy();
+    let mut args = value("NODE_OPTIONS").unwrap_or_default().split_whitespace();
+    while let Some(arg) = args.next() {
+        if arg.strip_prefix("--require=") == Some(hook.as_ref())
+            || (matches!(arg, "-r" | "--require") && args.next() == Some(hook.as_ref()))
+        {
+            return "New Fish shells export the watch proxy and Node hook.";
+        }
+    }
+    "New Fish shells export the proxy, but not Snoop’s Node hook."
 }
 
 pub fn socket_active() -> bool {

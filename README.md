@@ -109,9 +109,9 @@ Snoop probes the local DNS responder before switching and checks the system reso
 
 ### Check that background recording works
 
-`snoop watch` shows the timer, selected providers, recording route, and capture files in one live screen. `Space` previews a change. `Enter` applies the selection and keeps the screen open; `r` also restarts the timer. Use `snoop watch --json` for a read-only snapshot in scripts. The default is 24 hours; use `snoop watch --hours 0` for a new window without a time limit.
+`snoop watch` shows the timer, selected providers, recording route, and capture files in one live screen. `Space` previews a change. `Enter` applies the selection and returns you to the shell; `r` also restarts the timer. Use `snoop watch --json` for a read-only snapshot in scripts. The default is 24 hours; use `snoop watch --hours 0` for a new window without a time limit.
 
-A running recorder is not proof that the client uses it. Make a request in your client and look for a `recorded` timestamp next to its provider. Snoop looks for saved exchanges to the watched hosts in the current window and does not send a test request. A saved exchange can include an upstream error; it confirms recording, not successful inference.
+In proxy mode, `Now listening on …` means the Watch daemon answered at that address. Start your client after that, or reopen it if it was already running. The apply output also checks whether a fresh Fish shell exports the watch settings. Reopen `snoop watch` later to see saved timestamps; a listening proxy does not prove your client used it. Snoop looks for saved exchanges to the watched hosts in the current window and does not send a test request. A saved exchange can include an upstream error; it confirms recording, not successful inference.
 
 ### When network traffic is missing
 

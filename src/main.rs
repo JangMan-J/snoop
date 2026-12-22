@@ -742,20 +742,8 @@ fn endpoint_capture_infos(
     snoop::capture_help::describe_endpoints(dir, effective_port, &endpoints, &registry, &store)
 }
 
-fn watch_summary(state: &snoop::watch::WatchState) -> String {
-    let now = chrono::Utc::now();
-    let mut out = format!("window   {}\n", state.describe_window(now));
-    if state.endpoints.is_empty() {
-        out.push_str("watching nothing\n");
-    }
-    for e in &state.endpoints {
-        out.push_str(&format!("  {:<16} {}\n", e.provider, e.hosts.join(", ")));
-    }
-    out
-}
-
 struct WatchRuntime {
-    service: bool,
+    service_pid: Option<u64>,
     socket: bool,
     envoy_up: bool,
     ext_proc_socket: PathBuf,
@@ -765,7 +753,7 @@ impl WatchRuntime {
     fn read(cfg: &snoop::envoy_sni_host::EnvoyHostConfig) -> Self {
         let home = dirs::home_dir().unwrap_or_default();
         Self {
-            service: snoop::watch::service_active(),
+            service_pid: snoop::watch::service_pid(),
             socket: snoop::watch::socket_active(),
             envoy_up: snoop::envoy_sni::envoy_admin_reachable(&cfg.admin_addr),
             ext_proc_socket: cfg.resolved_ext_proc_socket(&home),
@@ -785,30 +773,40 @@ impl WatchRuntime {
         } else if state.uses_envoy_sni() {
             if !self.envoy_up {
                 EnvoyUnavailable
-            } else if !self.service || !self.ext_proc_socket.exists() {
+            } else if self.service_pid.is_none() || !self.ext_proc_socket.exists() {
                 EnvoyRecorderUnavailable
             } else {
                 EnvoyRecorderAvailable
             }
-        } else if self.socket {
-            ProxyListening
-        } else if self.service {
-            ProxyServiceRunning
         } else {
-            ProxyUnavailable
+            proxy_recording_route(state.port, self.service_pid, self.socket)
         };
         snoop::watch::RecordingFeedback::read(state, &watch_capture_dir(state), now, route)
+    }
+}
+
+fn proxy_recording_route(
+    port: u16,
+    pid: Option<u64>,
+    socket: bool,
+) -> snoop::watch::RecordingRoute {
+    use snoop::watch::RecordingRoute::*;
+    if pid.is_some_and(|pid| snoop::daemon_lifecycle::health_pid(port) == Some(pid)) {
+        ProxyListening
+    } else if pid.is_some() || socket {
+        ProxyServiceRunning
+    } else {
+        ProxyUnavailable
     }
 }
 
 fn print_watch_feedback(
     state: &snoop::watch::WatchState,
     feedback: &snoop::watch::RecordingFeedback,
+    now: chrono::DateTime<chrono::Utc>,
 ) {
-    println!("recorder {}", feedback.route.description());
-    if !state.is_active(chrono::Utc::now()) {
-        return;
-    }
+    println!("{}", feedback.route.description(state.port));
+    println!("Timer: {}", state.describe_window(now));
     for endpoint in &state.endpoints {
         let result = feedback.provider_status(&endpoint.provider);
         if let Some(exchange) = feedback.last_exchanges.get(&endpoint.provider) {
@@ -817,7 +815,9 @@ fn print_watch_feedback(
             println!("  {:<16} {result}", endpoint.provider);
         }
     }
-    println!("  To verify: make a request in your client, then check `snoop live`.");
+    if let Some(hint) = feedback.route.launch_hint() {
+        println!("{hint}");
+    }
 }
 
 fn watch_log_port(state: &snoop::watch::WatchState) -> u16 {
@@ -828,18 +828,41 @@ fn watch_log_port(state: &snoop::watch::WatchState) -> u16 {
     }
 }
 
-fn print_watch_snapshot(state: &snoop::watch::WatchState, json: bool) -> Result<()> {
+fn print_watch_snapshot(
+    state: &snoop::watch::WatchState,
+    json: bool,
+    after_apply: bool,
+) -> Result<()> {
     use snoop::{envoy_sni, watch};
     let now = chrono::Utc::now();
     let envoy_cfg = snoop::envoy_sni_host::EnvoyHostConfig::load_default();
-    let runtime = WatchRuntime::read(&envoy_cfg);
-    let feedback = runtime.feedback(state, now);
+    let mut runtime = WatchRuntime::read(&envoy_cfg);
+    let mut feedback = runtime.feedback(state, now);
+    if after_apply {
+        // Starting a Type=simple service can succeed before its proxy answers.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while matches!(feedback.route, watch::RecordingRoute::ProxyServiceRunning)
+            && std::time::Instant::now() < deadline
+        {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            runtime.service_pid = watch::service_pid();
+            feedback = runtime.feedback(state, chrono::Utc::now());
+        }
+    }
     let port = watch_log_port(state);
     let dir = watch_capture_dir(state);
     if !json {
-        print!("{}", watch_summary(state));
-        print_watch_feedback(state, &feedback);
+        print_watch_feedback(state, &feedback, now);
         println!("captures {}", proxy::capture_jsonl_glob(&dir, port));
+        if after_apply
+            && matches!(
+                feedback.route,
+                watch::RecordingRoute::ProxyServiceRunning
+                    | watch::RecordingRoute::ProxyUnavailable
+            )
+        {
+            bail!("Selection saved, but the Watch proxy could not be confirmed");
+        }
         return Ok(());
     }
 
@@ -862,7 +885,7 @@ fn print_watch_snapshot(state: &snoop::watch::WatchState, json: bool) -> Result<
         "envoy_runtime_keys": runtime_keys,
         "state": state,
         "state_file": watch::state_path(),
-        "service_active": runtime.service,
+        "service_active": runtime.service_pid.is_some(),
         "socket_active": runtime.socket,
         "env_exported": watch::env_exported(),
         "recording": feedback,
@@ -935,13 +958,20 @@ fn commit_watch(state: &mut snoop::watch::WatchState) -> Result<()> {
     Ok(())
 }
 
+fn print_watch_applied(state: &snoop::watch::WatchState) -> Result<()> {
+    print_watch_snapshot(state, false, true)?;
+    if state.is_active(chrono::Utc::now()) && !state.uses_envoy_sni() {
+        println!(
+            "{}",
+            snoop::watch::fish_launch_check(state.port, &snoop::watch::state_path())
+        );
+    }
+    Ok(())
+}
+
 fn commit_and_report_watch(state: &mut snoop::watch::WatchState) -> Result<()> {
     commit_watch(state)?;
-    eprintln!(
-        "{}",
-        snoop::capture_help::capture_notice(&watch_capture_dir(state), watch_log_port(state))
-    );
-    print_watch_snapshot(state, false)
+    print_watch_applied(state)
 }
 
 async fn handle_watch(
@@ -957,7 +987,7 @@ async fn handle_watch(
         if action.is_some() {
             bail!("use `snoop watch --json` without a subcommand");
         }
-        return print_watch_snapshot(&state, true);
+        return print_watch_snapshot(&state, true, false);
     }
     if action.is_none() && (!std::io::stdin().is_terminal() || !std::io::stdout().is_terminal()) {
         if hours.is_some() || port.is_some() {
@@ -965,7 +995,7 @@ async fn handle_watch(
                 "changing watch settings without a terminal requires `snoop watch on` or `snoop watch reset`"
             );
         }
-        return print_watch_snapshot(&state, false);
+        return print_watch_snapshot(&state, false, false);
     }
     if let Some(h) = hours {
         state.hours = h;
@@ -1053,7 +1083,7 @@ async fn handle_watch(
     }
     let mut picker = snoop::watch_picker::Picker::new(rows, &state.providers());
     let cfg = snoop::envoy_sni_host::EnvoyHostConfig::load_default();
-    snoop::watch_picker::run(
+    let applied = snoop::watch_picker::run(
         &mut picker,
         || {
             let saved = watch::load(&path)?;
@@ -1083,7 +1113,11 @@ async fn handle_watch(
             }
             commit_watch(&mut state)
         },
-    )
+    )?;
+    if applied {
+        print_watch_applied(&watch::load(&path)?)?;
+    }
+    Ok(())
 }
 
 fn handle_providers(action: ProvidersAction) -> Result<()> {
@@ -2009,6 +2043,36 @@ async fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn watch_confirms_only_a_proxy_reply_from_the_watch_service_pid() {
+        use snoop::watch::RecordingRoute::{ProxyListening, ProxyServiceRunning};
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let replies = std::thread::spawn(move || {
+            for pid in [123, 456] {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream
+                    .set_read_timeout(Some(std::time::Duration::from_secs(1)))
+                    .unwrap();
+                let count = stream.read(&mut [0; 1024]).unwrap();
+                assert!(count > 0);
+                write!(stream, "HTTP/1.0 200 OK\r\n\r\n{{\"pid\":{pid}}}").unwrap();
+            }
+        });
+        assert!(matches!(
+            proxy_recording_route(port, Some(123), true),
+            ProxyListening
+        ));
+        assert!(matches!(
+            proxy_recording_route(port, Some(123), true),
+            ProxyServiceRunning
+        ));
+        replies.join().unwrap();
+    }
 
     #[test]
     fn help_names_the_computed_capture_root() {
