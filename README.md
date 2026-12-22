@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src=".github/assets/snoop-banner.svg" width="100%" alt="snoop — LLM packet inspector">
+<img src="assets/snoop-banner.svg" width="100%" alt="snoop — LLM packet inspector">
 
 # snoop
 
