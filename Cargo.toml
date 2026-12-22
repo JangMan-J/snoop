@@ -35,7 +35,7 @@ unicode-width = "0.2"
 dirs = "5.0"
 rusqlite = { version = "0.33", features = ["bundled"] }
 sha2 = "0.10"
-similar = "2.6"
+similar = "3.3"
 walkdir = "2.5"
 uuid = { version = "1.10", features = ["v7", "serde"] }
 tokio-rustls = "0.26"
