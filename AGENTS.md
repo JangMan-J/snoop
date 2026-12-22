@@ -8,7 +8,7 @@ LLM packet inspector, wire proxy, and parity engine.
 
 ## Gate
 
-Run `./scripts/gate.sh` before finishing. It runs `./scripts/pre-commit-check.sh`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, and installs the release binary to `~/.local/bin/snoop` (which external harnesses execute).
+Run `./scripts/gate.sh` before finishing. It checks Git hygiene, formatting, Clippy, and tests, then runs `cargo build --release --locked`. The gate leaves installed commands and running services alone. Use `target/release/snoop` to test the build.
 
 ## Repo Hygiene
 

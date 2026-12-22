@@ -145,9 +145,7 @@ The optional parity/experiment store `snoop db import` builds (`src/store.rs`): 
 ## Tooling words
 
 **Gate**
-The five checks every change must pass, run by `scripts/gate.sh`: git hygiene, `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, release build + binary sync to `~/.local/bin/snoop`. "Done" means the gate passed.
-_Avoid_: CI (there is none), checks.
+`scripts/gate.sh` runs Git hygiene, formatting, Clippy, tests, and a locked release build. It does not install or replace a command on PATH and does not restart services.
 
-**Binary sync invariant**
-External harnesses execute `~/.local/bin/snoop`, so a change to the engine or proxy is not live until the release binary is copied there. The gate does it.
-_Avoid_: install, deploy.
+**Release binary**
+The default build artifact is `target/release/snoop`. A symlink to that file picks up the next build on the next invocation. Already-running processes keep the executable they started with.

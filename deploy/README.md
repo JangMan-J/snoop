@@ -1,13 +1,13 @@
-# deploy/ — running snoop watch as a service
+# Run Watch as a user service
 
-The systemd user socket listens on `127.0.0.1:9990`. The first connection starts the service. The installer sets proxy variables in the user session.
+Run `snoop watch`, select providers, and apply, or run `snoop watch on <provider>`. Snoop installs the systemd user units and starts the recorder using the executable you launched. In proxy mode, the socket listens on `127.0.0.1:9990` by default. There is no separate service installer or second copy of the executable.
 
-| File | What |
-|---|---|
-| `systemd/snoop-watch.socket` | Listening socket; the daemon starts on first connection |
-| `systemd/snoop-watch.service` | `snoop watch serve`; SIGTERM so open WebSocket turns flush; scrubs the routing env from itself |
-| `install-watch.sh` | Installs both units and the session environment, enables the socket |
+A rebuild updates the default artifact at `target/release/snoop`. It does not restart a running recorder. To launch the rebuilt recorder after in-flight requests finish, use:
 
-Prereqs: release binary at `~/.local/bin/snoop` (`scripts/gate.sh`) and
-`~/.snoop/` CA and hook (created by network capture or `snoop watch`).
-The watch window defaults to 24 hours. `snoop watch` shows the active window, providers, and capture paths live. For scripts, `snoop watch --json` prints a read-only snapshot. See [capture modes](../README.md) for the difference between proxy and Envoy routing.
+```sh
+systemctl --user restart snoop-watch.service
+```
+
+If the unit points to an older installation at another path, apply your selection using the intended binary first so Watch rewrites the unit. Then restart it.
+
+The watch window defaults to 24 hours. `snoop watch` shows the active window, providers, and capture paths, and `snoop watch --json` prints a read-only snapshot. See [capture modes](../README.md) for the difference between proxy and Envoy routing.
