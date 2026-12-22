@@ -100,6 +100,10 @@ jq -c 'select(.stream) | [.sequence, .stream, .wire.digest.len]' \
 
 通过代理采集时，先确认客户端会读取 `HTTPS_PROXY` 或 `WSS_PROXY`，或者已通过 `NODE_OPTIONS` 加载 Node.js 钩子。重试前用 `snoop status` 查看路由。如果已启用 Envoy，记录可能在 `watch/443/` 下。流量经过 Envoy 并不代表已经开始记录，还需用 `snoop watch` 选择要采集的模型服务。
 
+**即使没有开启录制，DNS 分流也可能导致推理请求失败。** 配置中的 API 域名在整台机器上都会经过本地 Envoy。如果启用后出现超时、连接错误或证书错误，先运行 `snoop envoy off` 取消 DNS 分流，再重试同一个请求。`snoop watch off` 只停止录制，不会还原 DNS 路由。
+
+Snoop 会在切换前探测本地 DNS 服务，切换后检查系统解析器。HTTPS 探测请求由 Envoy 直接响应。探测通过并不能证明 Envoy 能连接模型提供商，也不能证明客户端能完成推理。
+
 `snoop envoy on` 需要管理员权限，会修改主机的 DNS 路由和证书信任配置。默认情况下，指定的 API 域名会解析到 `127.0.0.55`，不使用代理设置的进程也会受影响。正在运行的监控任务会自动改用新路由。
 
 要切回代理模式，用 `snoop envoy off` 取消这些域名的 DNS 分流，保留回环接口上的配置。慎用 `snoop envoy off --clean`：它还会停用 `snoop-dnsmasq` 和 `dnsmasq.service`，移除重定向规则和回环地址，并清除 CA 相关的环境变量设置。它不会从证书信任库中移除该 CA。

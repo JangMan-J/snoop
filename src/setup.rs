@@ -243,6 +243,7 @@ pub fn run_wizard<R: BufRead, W: Write, H: SetupHost>(
     // 1. Always-on background capture via Envoy.
     let mut cfg = EnvoyHostConfig::load_default();
     let mut envoy_enabled = false;
+    writeln!(out, "\nWarning: {}\n", envoy_sni_host::ROUTING_WARNING)?;
     let want_envoy = prompt_yes_no(
         reader,
         out,

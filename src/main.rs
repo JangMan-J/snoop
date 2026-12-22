@@ -406,7 +406,7 @@ pub enum EnvoyAction {
         action: TapAction,
     },
     /// Enable machine-wide Split-DNS routing to Envoy :443
-    #[command(alias = "enable")]
+    #[command(alias = "enable", long_about = snoop::envoy_sni_host::ROUTING_WARNING)]
     On {
         /// Local TCP port for Envoy SNI listener (default: 20443)
         #[arg(long)]
@@ -537,6 +537,7 @@ fn handle_envoy(action: EnvoyAction) -> Result<()> {
             front_port,
             admin_addr,
         } => {
+            eprintln!("Warning: {}", snoop::envoy_sni_host::ROUTING_WARNING);
             let msg = snoop::envoy_sni_host::enable(&snoop::envoy_sni_host::EnableOptions {
                 sni_port,
                 local_ip,

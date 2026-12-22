@@ -96,6 +96,12 @@ Review recordings before sharing them. URLs, model and tool names, and other met
 
 `run` and `capture` stop a proxy they started when the command exits. If a proxy is already running, they reuse it and its existing network capture profile. A new `--targets` won’t override it. If that profile would save too much, don’t send the request. Check for other users before running `snoop stop` and restarting with the new profile. By default this also stops active watch logging, but leaves Envoy routing in place.
 
+### If requests fail with Envoy enabled
+
+**Split DNS can interrupt inference even when recording is off.** It sends traffic for configured API domains through local Envoy for the whole machine. If you start seeing timeouts or connection or certificate errors, run `snoop envoy off` to detach split DNS, then retry the same request. `snoop watch off` stops recording; it does not undo DNS routing.
+
+Snoop probes the local DNS responder before switching and checks the system resolver afterward. Its HTTPS canary is answered by Envoy itself, so a passing check does not verify that Envoy can reach the provider or that your client can complete inference.
+
 ### When network traffic is missing
 
 For proxy capture the client needs to honor `HTTPS_PROXY` or `WSS_PROXY`, or load the Node.js hook via `NODE_OPTIONS`. Check `snoop status` before retrying. If Envoy is active, the provider’s traffic may be under `watch/443/` instead. Routing and logging are separate: select providers with `snoop watch`.

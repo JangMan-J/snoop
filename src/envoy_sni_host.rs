@@ -20,6 +20,7 @@ pub const DNS_LINK: &str = "snoop-dns0";
 /// systemd-resolved gives a link a DNS scope only once it carries an IPv4 address.
 pub const DNS_LINK_IP: &str = "198.18.0.56";
 pub const UNIT: &str = "snoop-local-sni.service";
+pub const ROUTING_WARNING: &str = "Split DNS routes configured API domains through local Envoy for the whole machine, even when recording is off. DNS, Envoy, or TLS failures can interrupt inference. If requests start failing, run `snoop envoy off` to detach split DNS, then retry.";
 const UNIT_PATH: &str = "/etc/systemd/system/snoop-local-sni.service";
 const DNSMASQ_UNIT: &str = "snoop-dnsmasq.service";
 const DNSMASQ_UNIT_PATH: &str = "/etc/systemd/system/snoop-dnsmasq.service";
