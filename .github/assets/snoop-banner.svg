@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-labelledby="title desc">
+  <title id="title">snoop — LLM packet inspector</title>
+  <desc id="desc">The two o’s in snoop glance right at an orange packet on the wire.</desc>
+  <rect width="1280" height="360" fill="#f6f2e8"/>
+
+  <!-- The wire stops short of the lettering; its only payload is the spot color. -->
+  <path d="M0 158h320m640 0h320" fill="none" stroke="#464840" stroke-width="3"/>
+  <g transform="translate(1004 142)">
+    <rect width="62" height="32" rx="6" fill="#f25422"/>
+    <path d="M15 9v14m8-14v14" stroke="#23251f" stroke-width="3"/>
+  </g>
+
+  <!-- Custom single-storey lettering. Round counters double as eye sockets. -->
+  <g transform="translate(38)" fill="none" stroke="#23251f" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M406 124c-8-7-18-10-32-10-18 0-31 9-31 22 0 32 66 13 66 45 0 14-15 23-34 23-15 0-27-4-37-13"/>
+    <path d="M443 202v-86m0 42c0-26 17-44 41-44 23 0 36 15 36 39v49"/>
+    <circle cx="590" cy="159" r="44"/>
+    <circle cx="704" cy="159" r="44"/>
+    <path d="M777 237V116m0 43a44 44 0 1 0 88 0 44 44 0 1 0-88 0"/>
+    <g fill="#23251f" stroke="none">
+      <circle cx="607" cy="157" r="12"/>
+      <circle cx="721" cy="157" r="12"/>
+    </g>
+  </g>
+  <text x="640" y="286" text-anchor="middle" font-family="monospace" font-size="22" letter-spacing="3.5" fill="#464840">LLM PACKET INSPECTOR</text>
+</svg>
