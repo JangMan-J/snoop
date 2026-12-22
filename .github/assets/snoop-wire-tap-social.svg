@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="snoop — LLM packet inspector. HTTP, SSE, WebSocket and stdio, captured lossless.">
+<title>snoop — LLM packet inspector. HTTP, SSE, WebSocket and stdio, captured lossless.</title>
+<desc>A tap clamp on a wire diverts a copy of each packet into a sage sidecar chip.</desc>
+<style>
+.bg{fill:#10151d}.fg{fill:#e9ece9}.mid{fill:#cdd4db}.muted{fill:#99a5b1}.hot{fill:#90bfae}
+.wire{fill:none;stroke:#53667c;stroke-width:4}
+.pkt{fill:#283649;stroke:#8293a7;stroke-width:2}
+.pkthot{fill:#315954;stroke:#b4d6c7;stroke-width:2}
+.drop{fill:none;stroke:#90bfae;stroke-width:3;stroke-dasharray:9 8}
+.chip{fill:#315954;stroke:#b4d6c7;stroke-width:2}
+.mono{font-family:'Geist Mono','JetBrains Mono','Cascadia Code','IBM Plex Mono',monospace}
+.sans{font-family:'Geist','DM Sans','IBM Plex Sans',sans-serif}
+</style>
+<defs>
+<pattern id="texture" width="16" height="16" patternUnits="userSpaceOnUse">
+  <circle cx="8" cy="8" r="1" fill="#222c39"/>
+</pattern>
+</defs>
+<rect class="bg" width="1280" height="640"/>
+<rect width="1280" height="640" fill="url(#texture)"/>
+
+<!-- wordmark lockup -->
+<text class="sans fg" x="132" y="330" font-size="170" font-weight="800" letter-spacing="-4">snoop</text>
+<rect class="hot" x="646" y="292" width="74" height="38"/>
+<text class="sans mid" x="136" y="410" font-size="44" font-weight="600">LLM packet inspector</text>
+<text class="sans muted" x="136" y="464" font-size="30">HTTP · SSE · WebSocket · stdio, captured lossless.</text>
+
+<!-- motif: tapped wire -->
+<g>
+  <!-- request wire -->
+  <line class="wire" x1="786" y1="220" x2="1200" y2="220"/>
+  <!-- response wire -->
+  <line class="wire" x1="786" y1="440" x2="1200" y2="440"/>
+  <!-- packets on request wire -->
+  <rect class="pkt" x="826" y="202" width="36" height="36" rx="6"/>
+  <rect class="pkt" x="876" y="202" width="36" height="36" rx="6"/>
+  <rect class="pkthot" x="926" y="202" width="36" height="36" rx="6"/>
+  <!-- packets on response wire -->
+  <rect class="pkt" x="1040" y="422" width="36" height="36" rx="6"/>
+  <rect class="pkthot" x="1090" y="422" width="36" height="36" rx="6"/>
+  <rect class="pkt" x="1140" y="422" width="36" height="36" rx="6"/>
+  <!-- tap clamp jaw around the request wire -->
+  <rect x="1000" y="184" width="72" height="72" rx="12" fill="#283649" stroke="#8293a7" stroke-width="2.5"/>
+  <circle cx="1036" cy="220" r="7" fill="#90bfae"/>
+  <!-- diverted copy drops to sidecar chip -->
+  <line class="drop" x1="1036" y1="256" x2="1036" y2="312"/>
+  <rect class="chip" x="928" y="312" width="216" height="48" rx="10"/>
+  <text class="mono" x="1036" y="343" font-size="22" fill="#d6efe2" text-anchor="middle">9f2c…41ab</text>
+</g>
+</svg>
