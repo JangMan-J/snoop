@@ -2,7 +2,7 @@
 
 <img src="assets/night-shift.png" width="100%" alt="snoop — LLM packet inspector">
 
-**A command-line recorder for inspecting what AI clients send and what comes back.**
+**Record and inspect AI client traffic from the command line on macOS, Windows and Linux.**
 
 **English** · [简体中文](README.zh-CN.md)
 
@@ -12,7 +12,7 @@
 
 `snoop` records HTTP requests, server-sent events (SSE) and WebSocket messages between a client and a model provider. It can also run a local JSON-RPC process, such as an MCP server, and record both sides of the conversation. Recordings are local JSONL files, one exchange per line, with references to the payloads stored beside them.
 
-The default `full` profile writes unredacted bytes to disk, including prompts, tool results and credentials. Keep the capture directory private and record only traffic you're authorized to inspect. A recorded request still goes to the provider. The CLI builds on Linux, macOS and Windows. Background recording and Envoy routing require Linux.
+The default `full` profile writes unredacted bytes to disk, including prompts, tool results and credentials. Keep the capture directory private and record only traffic you're authorized to inspect. A recorded request still goes to the provider.
 
 ## What it does
 
@@ -20,11 +20,18 @@ The default `full` profile writes unredacted bytes to disk, including prompts, t
 - **Pairs JSON-RPC messages.** Stdio capture matches requests with replies in either direction and records notifications. It reads newline-delimited and `Content-Length` framing.
 - **Shows tool use.** `snoop tool-contract` reports which tools a client offered, which ones the model called and what came back.
 - **Compares recordings offline.** `snoop diff` writes a JSON report without resending anything. `--semantic` pairs up exchanges and summarizes structural changes.
-- **Records in the background on Linux.** `snoop watch` keeps recording the providers you select, 24 hours by default.
 
 ## Get started
 
-Download the `.tar.gz` for Linux or macOS (x86-64 or ARM64) or the `.zip` for Windows (x86-64) from [GitHub Releases](https://github.com/JangMan-J/snoop/releases). Extract it and put the directory containing `snoop` or `snoop.exe` on `PATH`.
+Choose an archive from [GitHub Releases](https://github.com/JangMan-J/snoop/releases) for your machine:
+
+| System | Processor | Filename ending |
+| --- | --- | --- |
+| `macOS` | Apple silicon / Intel | `aarch64-apple-darwin.tar.gz` / `x86_64-apple-darwin.tar.gz` |
+| `Windows` | x86-64 | `x86_64-pc-windows-msvc.zip` |
+| `Linux` (GNU) | ARM64 / x86-64 | `aarch64-unknown-linux-gnu.tar.gz` / `x86_64-unknown-linux-gnu.tar.gz` |
+
+Extract the archive and add the directory containing `snoop` (`snoop.exe` on Windows) to `PATH`.
 
 <details>
 <summary>Install from crates.io with Cargo</summary>
@@ -38,33 +45,27 @@ cargo install --locked llm-snoop
 The package is `llm-snoop`; the command is `snoop`. macOS and Windows support starts with `0.11.2`.
 </details>
 
-On Linux, record a request with `curl`. No API key or model account is needed, but the request does go to Anthropic.
+Try a local recording on any of the three systems. This runs a second copy of `snoop` and records its version output without a proxy, network connection or API key:
 
 ```sh
-snoop capture -- curl -sS https://api.anthropic.com/v1/models
+snoop capture --transport stdio -- snoop --version
 ```
 
-```text
-[snoop capture] Recording (full) on port 46061 into /home/you/.cache/snoop/46061/run_…
-{"type":"error","error":{"type":"authentication_error","message":"x-api-key header is required"},…}
-```
-
-The error is expected: the request had no key, and `snoop` recorded both it and the reply. Open the recording, then press `q` to leave:
+You’ll see the installed version (for example, `snoop 0.11.2`). Open the recording in the terminal:
 
 ```sh
 snoop live
 ```
 
-In the viewer, `←` and `→` move between exchanges, `Tab` switches capture files, and `j` and `k` scroll.
+Look for `Stdio` at the top. Press `Tab` to switch files, `←` and `→` to move between exchanges, `j` and `k` to scroll, and `q` to quit. To record your own client’s network traffic, run `snoop capture -- <cmd>` instead, replacing `<cmd>` with the client command and its arguments.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `snoop capture -- <cmd>` | Records a command's network traffic. `snoop capture -- "$SHELL" -i` records a child shell until you exit it. |
+| `snoop capture -- <cmd>` | Records network traffic through a local proxy. Add `--transport both` before `--` to include stdio. |
 | `snoop capture --transport stdio -- <cmd>` | Records stdin, stdout and stderr with no proxy. |
 | `snoop live` | Shows recorded exchanges in the terminal. |
-| `snoop watch` | Linux only. Selects providers to record in the background. `snoop watch off` stops. |
 | `snoop status` | Shows proxy status and, on Linux, Watch and Envoy status. |
 | `snoop help` | Prints capture directories, routing modes and file layout. |
 | `snoop tool-contract <capture.jsonl>` | Prints routes, tools, calls and responses. |
@@ -74,11 +75,12 @@ In the viewer, `←` and `→` move between exchanges, `Tab` switches capture fi
 | `snoop db export-contract --capture <capture.jsonl> --out <export.ndjson>` | Exports `snoop.contract.v3` records and a `bytes/` directory. Add `--evidence-class mock-serialization` for data from a local fixture. |
 | `snoop stub --cassette <capture.jsonl>` | Serves recorded replies on `127.0.0.1:18400`. |
 | `snoop replay wire --capture <capture.jsonl> --target-url <url>` | Sends recorded HTTP requests again. This can repeat the original operation, so target a test endpoint you control. |
+| `snoop watch` | Linux only. Records selected providers in the background for 24 hours by default. Stop with `snoop watch off`. |
 | `snoop setup` | Linux only. Walks through Envoy routing, background recording and the agent skill. |
 
 ## How it works
 
-`snoop capture` starts a proxy on port 9999 if one isn't running, gives the child its own port, proxy variables and certificate settings, and writes each exchange as it passes through. It stops the proxy it started when the child exits. The client has to honor `HTTPS_PROXY` or `WSS_PROXY`, or be a Node.js program that picks up the hook from `NODE_OPTIONS`.
+For network capture, `snoop capture` starts a proxy on port 9999 if one isn't running, gives the child its own port, proxy variables and certificate settings, and writes each exchange as it passes through. It stops the proxy it started when the child exits. The client has to honor `HTTPS_PROXY` or `WSS_PROXY`, or be a Node.js program that picks up the hook from `NODE_OPTIONS`.
 
 An existing proxy is reused only if its recording profile matches the one you asked for; otherwise the command is not launched. Set `SNOOP_PORT` to an unused port to run a separate proxy.
 
@@ -122,79 +124,13 @@ Review a recording before sharing it: URLs, model names and tool names can be se
 
 `snoop envoy off` detaches split DNS and keeps the loopback setup. `snoop envoy off --clean` also disables `snoop-dnsmasq` and `dnsmasq.service`, removes the redirect and loopback address, and clears the CA environment settings. It does not remove the CA from trust stores.
 
-<details>
-<summary>Linux capture modes and file formats: original <code>snoop help</code> output</summary>
-
-```text
-MODES
-  Capture a command:
-    snoop capture -- <cmd>              Record network traffic through a local proxy.
-    snoop capture --transport stdio -- <cmd>
-                                        Record child stdin, stdout, and stderr;
-                                        no proxy.
-    snoop capture --transport both -- <cmd>
-                                        Record both under one run ID.
-    snoop capture -- "$SHELL" -i        Record network traffic until the shell exits.
-
-  Network capture starts a proxy on :9999 if needed and stops only the proxy
-  it started. It works with clients that honor HTTPS_PROXY, WSS_PROXY, or
-  NODE_OPTIONS. Stdio capture preserves child output and parses JSON-RPC with
-  newline or Content-Length framing.
-
-  Record in the background:
-    snoop watch                         Select providers and monitor recordings live.
-    snoop watch off                     Stop background recording.
-    snoop watch --json                  Print a read-only status snapshot.
-  Watch uses the :9990 local proxy when Envoy is off.
-
-  Optional machine-wide routing:
-    snoop envoy on|off|status
-  Split DNS routes configured API domains to local Envoy :443, even when
-  recording is off. It can interrupt inference. If requests fail, run `snoop
-  envoy off` to detach split DNS and retry.
-
-FILES
-  Log root is $LOG_DIR if set, otherwise ~/.cache/snoop
-  ($XDG_CACHE_HOME/snoop). Network capture uses an allocated port and run ID
-  under the log root. Network-only capture prints the directory. For
-  stdio-only capture, use --log-dir to override the root. Files are named
-  capture_<YYYYmmdd_HHMMSS>.jsonl.
-
-  capture (network): <root>/<allocated-port>/<run-id>/capture_*.jsonl
-  capture (stdio):   <root>/stdio/<channel>/capture_*.jsonl
-  watch (envoy):     <root>/watch/443/<channel>/capture_*.jsonl
-  watch (proxy):     <root>/watch/9990/<channel>/capture_*.jsonl
-
-  Each JSONL line is one exchange: timestamp, channel, request.harness,
-  request.target_host, request.path, request.model, request.headers,
-  request.known_params, request.body_ref, response.status,
-  response.body_preview, response.body_ref.
-
-  Sidecars live in <root>/sidecars (or <root>/watch/sidecars for watch):
-    body      <sha256>.json (request.body_ref),
-              <sha256>.body (response.body_ref)
-    http-raw  <sha256>.http.body
-    ws-raw    <exchange_id>.ws.jsonl, <sha256>.ws-payload,
-              <sha256>.ws-frame-tail
-    stdio-raw <session_id>.stdio.jsonl, <sha256>.stdio-payload
-  --targets full (default) writes all four; redacted keeps body only; shape
-  and minimal write none. (/tmp/snoop-bodies is legacy lookup only.)
-
-  Open recordings with `snoop live`. Read or compare saved captures with:
-    snoop tool-contract <capture.jsonl>
-    snoop diff <left.jsonl> <right.jsonl>
-    snoop db import <capture.jsonl>...
-    snoop stub --cassette <capture.jsonl>
-```
-
-</details>
-
 ## Build from source
 
-`rust-toolchain.toml` pins Rust `1.100.0`. From the repository root:
+`rust-toolchain.toml` pins Rust `1.100.0`. The two stdio tests use Python 3 (`python` on Windows, `python3` on macOS and Linux). From the repository root:
 
 ```sh
 cargo build --release --locked --bin snoop
+cargo test --release --locked --test stdio_capture_test -- --exact mcp_ndjson_roundtrip_is_byte_transparent_and_pairs_exchanges child_exit_with_open_parent_stdin_does_not_hang_and_unanswered_rpc_is_flagged
 ```
 
 Add `target/release` to `PATH`. To check the executable on any platform, run `snoop --version`. On Linux, run `./scripts/gate.sh` for formatting, Clippy, tests and a release build. The tests also use `node` and `python3`.

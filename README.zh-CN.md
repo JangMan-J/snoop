@@ -2,7 +2,7 @@
 
 <img src="assets/night-shift.png" width="100%" alt="snoop — 大语言模型数据包检查器">
 
-**在命令行中记录并查看 AI 客户端发出和收到的内容。**
+**在 macOS、Windows 和 Linux 上用命令行记录并查看 AI 客户端的流量。**
 
 [English](README.md) · **简体中文**
 
@@ -12,7 +12,7 @@
 
 `snoop` 记录客户端与模型服务之间的 HTTP 请求、服务器发送事件（SSE）和 WebSocket 消息，也可以启动本地 JSON-RPC 进程（如 MCP 服务器），记录双方收发的消息。记录保存为本地 JSONL 文件，每次交互占一行，原始内容另存为文件并在该行中引用。
 
-默认的 `full` 模式会将未经脱敏的数据写入磁盘，其中可能包括提示词、工具返回结果和凭据。请限制他人访问采集目录，并且只采集你有权查看的流量。被记录的请求仍会发往模型服务。命令行程序可在 Linux、macOS 和 Windows 上编译。后台采集和 Envoy 路由仅支持 Linux。
+默认的 `full` 模式会将未经脱敏的数据写入磁盘，其中可能包括提示词、工具返回结果和凭据。请限制他人访问采集目录，并且只采集你有权查看的流量。被记录的请求仍会发往模型服务。
 
 ## 主要功能
 
@@ -20,11 +20,18 @@
 - **配对 JSON-RPC 消息。** 标准输入输出采集会将任一方向的请求与响应配对，并记录通知。消息可以按换行符分隔，也可以用 `Content-Length` 指定长度。
 - **查看工具使用情况。** `snoop tool-contract` 列出客户端提供了哪些工具、模型调用了哪些，以及返回结果。
 - **离线比较记录。** `snoop diff` 输出 JSON 格式的差异报告，不重发任何请求。`--semantic` 会将两份记录中对应的交互配对，汇总结构上的变化。
-- **在 Linux 上后台采集。** `snoop watch` 持续记录所选模型服务的流量，默认时长 24 小时。
 
 ## 快速上手
 
-从 [GitHub 发行版](https://github.com/JangMan-J/snoop/releases) 下载压缩包。Linux 和 macOS（x86-64 或 ARM64）请选择对应的 `.tar.gz` 文件，Windows（x86-64）请选择 `.zip` 文件。解压后将 `snoop` 或 `snoop.exe` 所在的目录加入 `PATH`。
+从 [GitHub 发行版](https://github.com/JangMan-J/snoop/releases) 下载适合你电脑的压缩包：
+
+| 系统 | 处理器 | 文件名后缀 |
+| --- | --- | --- |
+| `macOS` | Apple silicon / Intel | `aarch64-apple-darwin.tar.gz` / `x86_64-apple-darwin.tar.gz` |
+| `Windows` | x86-64 | `x86_64-pc-windows-msvc.zip` |
+| `Linux` (GNU) | ARM64 / x86-64 | `aarch64-unknown-linux-gnu.tar.gz` / `x86_64-unknown-linux-gnu.tar.gz` |
+
+解压后，将 `snoop`（Windows 上为 `snoop.exe`）所在的目录加入 `PATH`。
 
 <details>
 <summary>用 Cargo 从 crates.io 安装</summary>
@@ -38,33 +45,27 @@ cargo install --locked llm-snoop
 包名是 `llm-snoop`，安装后的命令是 `snoop`。从 `0.11.2` 版开始支持 macOS 和 Windows。
 </details>
 
-在 Linux 上用 `curl` 发一个请求试试。不需要 API 密钥或模型服务账号，但请求会发往 Anthropic，因此需要联网。
+在任一系统上都可以先试一次本地采集。下面的命令会启动另一个 `snoop` 进程，记录它输出的版本号，无需代理、网络连接或 API 密钥：
 
 ```sh
-snoop capture -- curl -sS https://api.anthropic.com/v1/models
+snoop capture --transport stdio -- snoop --version
 ```
 
-```text
-[snoop capture] Recording (full) on port 46061 into /home/you/.cache/snoop/46061/run_…
-{"type":"error","error":{"type":"authentication_error","message":"x-api-key header is required"},…}
-```
-
-出现认证错误是正常的：请求没有带密钥。`snoop` 已记录下请求和响应，`Recording` 那一行给出了保存目录。用下面的命令查看，按 `q` 退出：
+终端会显示已安装的版本号，例如 `snoop 0.11.2`。运行以下命令查看刚才的记录：
 
 ```sh
 snoop live
 ```
 
-在查看界面中，`←` 和 `→` 切换交互记录，`Tab` 切换采集文件，`j` 和 `k` 滚动内容。
+查看界面顶部是否显示 `Stdio`。按 `Tab` 切换文件，按 `←` 和 `→` 切换交互记录，按 `j` 和 `k` 滚动，按 `q` 退出。要记录客户端的网络流量，改用 `snoop capture -- <cmd>`，把 `<cmd>` 换成客户端命令及其参数。
 
 ## 命令
 
 | 命令 | 作用 |
 | --- | --- |
-| `snoop capture -- <cmd>` | 记录命令的网络流量。`snoop capture -- "$SHELL" -i` 启动一个子 Shell 并记录，退出即停止。 |
+| `snoop capture -- <cmd>` | 通过本地代理记录网络流量。在 `--` 前加上 `--transport both` 可同时记录标准输入输出。 |
 | `snoop capture --transport stdio -- <cmd>` | 不经代理，记录标准输入、标准输出和标准错误。 |
 | `snoop live` | 在终端查看记录下的交互。 |
-| `snoop watch` | 仅限 Linux。选择要在后台记录的模型服务。`snoop watch off` 停止记录。 |
 | `snoop status` | 查看代理状态。在 Linux 上还会显示后台采集和 Envoy 路由的状态。 |
 | `snoop help` | 显示采集目录、路由方式和文件布局。 |
 | `snoop tool-contract <capture.jsonl>` | 列出路由、工具、调用和响应。 |
@@ -74,11 +75,12 @@ snoop live
 | `snoop db export-contract --capture <capture.jsonl> --out <export.ndjson>` | 导出 `snoop.contract.v3` 格式的记录和 `bytes/` 目录。来自本地模拟服务的数据应加上 `--evidence-class mock-serialization`。 |
 | `snoop stub --cassette <capture.jsonl>` | 在 `127.0.0.1:18400` 上返回记录过的响应。 |
 | `snoop replay wire --capture <capture.jsonl> --target-url <url>` | 重新发送记录过的 HTTP 请求。原操作可能因此再次执行，目标地址请使用自己控制的测试服务。 |
+| `snoop watch` | 仅限 Linux。选择要在后台记录的模型服务，默认采集 24 小时。用 `snoop watch off` 停止。 |
 | `snoop setup` | 仅限 Linux。交互式配置 Envoy 路由、后台记录和智能体技能（agent skill）。 |
 
 ## 工作原理
 
-如果还没有代理在运行，`snoop capture` 会在 9999 端口启动一个，再为子进程分配专用端口，设置代理环境变量和证书，逐条写入经过的交互。子进程退出时，它会关闭自己启动的代理。客户端需要读取 `HTTPS_PROXY` 或 `WSS_PROXY`；Node.js 程序也可以通过 `NODE_OPTIONS` 加载的钩子接入。
+采集网络流量时，如果还没有代理在运行，`snoop capture` 会在 9999 端口启动一个，再为子进程分配专用端口，设置代理环境变量和证书，逐条写入经过的交互。子进程退出时，它会关闭自己启动的代理。客户端需要读取 `HTTPS_PROXY` 或 `WSS_PROXY`；Node.js 程序也可以通过 `NODE_OPTIONS` 加载的钩子接入。
 
 已有的代理只有在记录模式与本次要求一致时才会复用，否则命令不会启动。如需另开一个代理，将 `SNOOP_PORT` 设为未使用的端口。
 
@@ -122,79 +124,13 @@ snoop live
 
 `snoop envoy off` 取消 DNS 分流，保留回环地址上的配置。`snoop envoy off --clean` 还会停用 `snoop-dnsmasq` 和 `dnsmasq.service`，删除重定向规则和回环地址，清除 CA 相关的环境变量设置，但不会从证书信任库中移除该 CA。
 
-<details>
-<summary>Linux 采集方式和文件格式：<code>snoop help</code> 英文原文</summary>
-
-```text
-MODES
-  Capture a command:
-    snoop capture -- <cmd>              Record network traffic through a local proxy.
-    snoop capture --transport stdio -- <cmd>
-                                        Record child stdin, stdout, and stderr;
-                                        no proxy.
-    snoop capture --transport both -- <cmd>
-                                        Record both under one run ID.
-    snoop capture -- "$SHELL" -i        Record network traffic until the shell exits.
-
-  Network capture starts a proxy on :9999 if needed and stops only the proxy
-  it started. It works with clients that honor HTTPS_PROXY, WSS_PROXY, or
-  NODE_OPTIONS. Stdio capture preserves child output and parses JSON-RPC with
-  newline or Content-Length framing.
-
-  Record in the background:
-    snoop watch                         Select providers and monitor recordings live.
-    snoop watch off                     Stop background recording.
-    snoop watch --json                  Print a read-only status snapshot.
-  Watch uses the :9990 local proxy when Envoy is off.
-
-  Optional machine-wide routing:
-    snoop envoy on|off|status
-  Split DNS routes configured API domains to local Envoy :443, even when
-  recording is off. It can interrupt inference. If requests fail, run `snoop
-  envoy off` to detach split DNS and retry.
-
-FILES
-  Log root is $LOG_DIR if set, otherwise ~/.cache/snoop
-  ($XDG_CACHE_HOME/snoop). Network capture uses an allocated port and run ID
-  under the log root. Network-only capture prints the directory. For
-  stdio-only capture, use --log-dir to override the root. Files are named
-  capture_<YYYYmmdd_HHMMSS>.jsonl.
-
-  capture (network): <root>/<allocated-port>/<run-id>/capture_*.jsonl
-  capture (stdio):   <root>/stdio/<channel>/capture_*.jsonl
-  watch (envoy):     <root>/watch/443/<channel>/capture_*.jsonl
-  watch (proxy):     <root>/watch/9990/<channel>/capture_*.jsonl
-
-  Each JSONL line is one exchange: timestamp, channel, request.harness,
-  request.target_host, request.path, request.model, request.headers,
-  request.known_params, request.body_ref, response.status,
-  response.body_preview, response.body_ref.
-
-  Sidecars live in <root>/sidecars (or <root>/watch/sidecars for watch):
-    body      <sha256>.json (request.body_ref),
-              <sha256>.body (response.body_ref)
-    http-raw  <sha256>.http.body
-    ws-raw    <exchange_id>.ws.jsonl, <sha256>.ws-payload,
-              <sha256>.ws-frame-tail
-    stdio-raw <session_id>.stdio.jsonl, <sha256>.stdio-payload
-  --targets full (default) writes all four; redacted keeps body only; shape
-  and minimal write none. (/tmp/snoop-bodies is legacy lookup only.)
-
-  Open recordings with `snoop live`. Read or compare saved captures with:
-    snoop tool-contract <capture.jsonl>
-    snoop diff <left.jsonl> <right.jsonl>
-    snoop db import <capture.jsonl>...
-    snoop stub --cassette <capture.jsonl>
-```
-
-</details>
-
 ## 从源码构建
 
-`rust-toolchain.toml` 指定的 Rust 版本为 `1.100.0`。在仓库根目录运行：
+`rust-toolchain.toml` 指定的 Rust 版本为 `1.100.0`。下面两项标准输入输出测试需要 Python 3（Windows 上用 `python`，macOS 和 Linux 上用 `python3`）。在仓库根目录运行：
 
 ```sh
 cargo build --release --locked --bin snoop
+cargo test --release --locked --test stdio_capture_test -- --exact mcp_ndjson_roundtrip_is_byte_transparent_and_pairs_exchanges child_exit_with_open_parent_stdin_does_not_hang_and_unanswered_rpc_is_flagged
 ```
 
 将 `target/release` 加入 `PATH`，运行 `snoop --version` 检查程序能否启动。在 Linux 上可运行 `./scripts/gate.sh` 检查代码格式、运行 Clippy 和测试，最后编译发布版。测试还会调用 `node` 和 `python3`。
