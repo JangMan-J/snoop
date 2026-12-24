@@ -24,7 +24,7 @@
 
 ## 快速上手
 
-从 [GitHub 发行版](https://github.com/JangMan-J/snoop/releases) 下载适合当前平台的压缩包，解压后将 `snoop` 或 `snoop.exe` 所在的目录加入 `PATH`。`0.11.1` 版仅支持 Linux。如果还没有适用于 macOS 或 Windows 的安装包，请[从源码构建](#从源码构建)。
+从 [GitHub 发行版](https://github.com/JangMan-J/snoop/releases) 下载压缩包。Linux 和 macOS（x86-64 或 ARM64）请选择对应的 `.tar.gz` 文件，Windows（x86-64）请选择 `.zip` 文件。解压后将 `snoop` 或 `snoop.exe` 所在的目录加入 `PATH`。
 
 <details>
 <summary>用 Cargo 从 crates.io 安装</summary>
@@ -35,7 +35,7 @@
 cargo install --locked llm-snoop
 ```
 
-包名是 `llm-snoop`，安装后的命令是 `snoop`。如果 Cargo 选择的是 `0.11.1` 版，macOS 和 Windows 用户请改用源码构建。
+包名是 `llm-snoop`，安装后的命令是 `snoop`。从 `0.11.2` 版开始支持 macOS 和 Windows。
 </details>
 
 在 Linux 上用 `curl` 发一个请求试试。不需要 API 密钥或模型服务账号，但请求会发往 Anthropic，因此需要联网。

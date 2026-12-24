@@ -24,7 +24,7 @@ The default `full` profile writes unredacted bytes to disk, including prompts, t
 
 ## Get started
 
-Download an archive for your platform from [GitHub Releases](https://github.com/JangMan-J/snoop/releases). Extract it and put the directory containing `snoop` or `snoop.exe` on `PATH`. Version `0.11.1` is Linux-only. For macOS or Windows, [build from source](#build-from-source) if your platform isn't listed.
+Download the `.tar.gz` for Linux or macOS (x86-64 or ARM64) or the `.zip` for Windows (x86-64) from [GitHub Releases](https://github.com/JangMan-J/snoop/releases). Extract it and put the directory containing `snoop` or `snoop.exe` on `PATH`.
 
 <details>
 <summary>Install from crates.io with Cargo</summary>
@@ -35,7 +35,7 @@ You need a current Rust toolchain and a C compiler.
 cargo install --locked llm-snoop
 ```
 
-The package is `llm-snoop`; the command is `snoop`. Use the source build on macOS and Windows if Cargo selects `0.11.1`.
+The package is `llm-snoop`; the command is `snoop`. macOS and Windows support starts with `0.11.2`.
 </details>
 
 On Linux, record a request with `curl`. No API key or model account is needed, but the request does go to Anthropic.
