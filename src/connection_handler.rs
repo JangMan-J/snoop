@@ -129,10 +129,13 @@ impl ConnectionHandler {
             .unwrap_or(false);
         // `snoop watch` daemons capture only the watched endpoints, and only
         // while the window is active; everything else is tunneled untouched.
-        let capture = match crate::watch::daemon_filter() {
-            Some(filter) => filter.captures(connect_host),
-            None => mitm_all || ProviderRegistry::global().is_capture_host(connect_host),
-        };
+        #[cfg(target_os = "linux")]
+        let watched = crate::watch::daemon_filter().map(|filter| filter.captures(connect_host));
+        #[cfg(not(target_os = "linux"))]
+        let watched = None;
+        let capture = watched.unwrap_or_else(|| {
+            mitm_all || ProviderRegistry::global().is_capture_host(connect_host)
+        });
         if !capture {
             return Self::tunnel_passthrough(stream, connect_host, connect_port).await;
         }

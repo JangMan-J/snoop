@@ -12,7 +12,7 @@
 
 `snoop` 记录客户端与模型服务之间的 HTTP 请求、服务器发送事件（SSE）和 WebSocket 消息，也可以启动本地 JSON-RPC 进程（如 MCP 服务器），记录双方收发的消息。记录保存为本地 JSONL 文件，每次交互占一行，原始内容另存为文件并在该行中引用。
 
-默认的 `full` 模式会将未经脱敏的数据写入磁盘，其中可能包括提示词、工具返回结果和凭据。请限制他人访问采集目录，并且只采集你有权查看的流量。被记录的请求仍会发往模型服务。`snoop` 在 Linux 上运行。
+默认的 `full` 模式会将未经脱敏的数据写入磁盘，其中可能包括提示词、工具返回结果和凭据。请限制他人访问采集目录，并且只采集你有权查看的流量。被记录的请求仍会发往模型服务。命令行程序可在 Linux、macOS 和 Windows 上编译。后台采集和 Envoy 路由仅支持 Linux。
 
 ## 主要功能
 
@@ -20,17 +20,25 @@
 - **配对 JSON-RPC 消息。** 标准输入输出采集会将任一方向的请求与响应配对，并记录通知。消息可以按换行符分隔，也可以用 `Content-Length` 指定长度。
 - **查看工具使用情况。** `snoop tool-contract` 列出客户端提供了哪些工具、模型调用了哪些，以及返回结果。
 - **离线比较记录。** `snoop diff` 输出 JSON 格式的差异报告，不重发任何请求。`--semantic` 会将两份记录中对应的交互配对，汇总结构上的变化。
-- **后台持续记录。** `snoop watch` 持续记录所选模型服务的流量，默认时长 24 小时。
+- **在 Linux 上后台采集。** `snoop watch` 持续记录所选模型服务的流量，默认时长 24 小时。
 
 ## 快速上手
 
-从 crates.io 安装。需要较新的 Rust 工具链和 C 编译器。
+从 [GitHub 发行版](https://github.com/JangMan-J/snoop/releases) 下载适合当前平台的压缩包，解压后将 `snoop` 或 `snoop.exe` 所在的目录加入 `PATH`。`0.11.1` 版仅支持 Linux。如果还没有适用于 macOS 或 Windows 的安装包，请[从源码构建](#从源码构建)。
+
+<details>
+<summary>用 Cargo 从 crates.io 安装</summary>
+
+需要较新的 Rust 工具链和 C 编译器。
 
 ```sh
 cargo install --locked llm-snoop
 ```
 
-包名是 `llm-snoop`，安装后的命令是 `snoop`。用 `curl` 发一个请求试试：不需要 API 密钥或模型服务账号，但请求会真正发往 Anthropic，因此需要联网。
+包名是 `llm-snoop`，安装后的命令是 `snoop`。如果 Cargo 选择的是 `0.11.1` 版，macOS 和 Windows 用户请改用源码构建。
+</details>
+
+在 Linux 上用 `curl` 发一个请求试试。不需要 API 密钥或模型服务账号，但请求会发往 Anthropic，因此需要联网。
 
 ```sh
 snoop capture -- curl -sS https://api.anthropic.com/v1/models
@@ -56,8 +64,8 @@ snoop live
 | `snoop capture -- <cmd>` | 记录命令的网络流量。`snoop capture -- "$SHELL" -i` 启动一个子 Shell 并记录，退出即停止。 |
 | `snoop capture --transport stdio -- <cmd>` | 不经代理，记录标准输入、标准输出和标准错误。 |
 | `snoop live` | 在终端查看记录下的交互。 |
-| `snoop watch` | 选择要在后台记录的模型服务。`snoop watch off` 停止记录。 |
-| `snoop status` | 查看代理、后台记录和 Envoy 路由的当前状态。 |
+| `snoop watch` | 仅限 Linux。选择要在后台记录的模型服务。`snoop watch off` 停止记录。 |
+| `snoop status` | 查看代理状态。在 Linux 上还会显示后台采集和 Envoy 路由的状态。 |
 | `snoop help` | 显示采集目录、路由方式和文件布局。 |
 | `snoop tool-contract <capture.jsonl>` | 列出路由、工具、调用和响应。 |
 | `snoop diff <left.jsonl> <right.jsonl>` | 比较两份记录。 |
@@ -66,7 +74,7 @@ snoop live
 | `snoop db export-contract --capture <capture.jsonl> --out <export.ndjson>` | 导出 `snoop.contract.v3` 格式的记录和 `bytes/` 目录。来自本地模拟服务的数据应加上 `--evidence-class mock-serialization`。 |
 | `snoop stub --cassette <capture.jsonl>` | 在 `127.0.0.1:18400` 上返回记录过的响应。 |
 | `snoop replay wire --capture <capture.jsonl> --target-url <url>` | 重新发送记录过的 HTTP 请求。原操作可能因此再次执行，目标地址请使用自己控制的测试服务。 |
-| `snoop setup` | 交互式配置 Envoy 路由、后台记录和智能体技能（agent skill）。 |
+| `snoop setup` | 仅限 Linux。交互式配置 Envoy 路由、后台记录和智能体技能（agent skill）。 |
 
 ## 工作原理
 
@@ -76,7 +84,7 @@ snoop live
 
 ### 记录保存在哪里
 
-采集根目录优先取 `$LOG_DIR`，其次是 `$XDG_CACHE_HOME/snoop`，通常为 `~/.cache/snoop`。记录文件名为 `capture_*.jsonl`。
+用 `snoop help` 查看采集根目录，或设置环境变量 `LOG_DIR` 指定其他目录。Linux 默认为 `~/.cache/snoop`，设置了 `XDG_CACHE_HOME` 时为 `$XDG_CACHE_HOME/snoop`。macOS 默认为 `~/Library/Caches/snoop`，Windows 默认为 `%LOCALAPPDATA%\snoop`。在该目录下查找 `capture_*.jsonl`。
 
 | 采集方式 | 记录目录（相对于根目录） | 原始内容 |
 | --- | --- | --- |
@@ -85,7 +93,7 @@ snoop live
 | `snoop watch`，代理 | `watch/9990/<channel>/` | `watch/sidecars/` |
 | `snoop watch`，Envoy | `watch/443/<channel>/` | `watch/sidecars/` |
 
-按 `request.target_host` 筛选模型服务，按 `channel` 区分客户端。通道名依次取自请求头 `X-Snoop-Channel`、端口分配记录和本机对端进程，都无法确定时为 `default`。`request.harness` 是客户端自己声明的标识，不能用来确认是哪个进程。
+按 `request.target_host` 筛选模型服务，按 `channel` 区分客户端。代理先检查请求头 `X-Snoop-Channel`，再查看端口分配记录。在 Linux 上还会查找本机对端进程。都无法确定时，通道名为 `default`。`request.harness` 是客户端自己声明的标识，不能用来确认是哪个进程。
 
 ### 保留哪些数据
 
@@ -100,13 +108,13 @@ snoop live
 
 分享记录前请先检查内容：无论哪种模式，URL、模型名和工具名都可能是敏感信息。更换模式不会清理旧记录，采集时丢弃的数据也无法在导出时找回。
 
-### 后台记录
+### Linux 后台采集
 
 `snoop watch` 在一个界面中显示计时器、所选服务、路由方式和记录文件。空格键预览变更，`Enter` 应用，`r` 重置计时器。`--hours 0` 取消时长限制，`--json` 输出只读的状态快照。
 
 出现 `Now listening on …` 说明守护进程已有响应。此后再启动客户端；已经在运行的客户端需要重启。代理在监听并不代表客户端的流量经过了它，请确认确实有新记录。
 
-### Envoy 路由
+### Linux 上的 Envoy 路由
 
 `snoop envoy on` 用于不读取代理设置的客户端。它需要管理员权限，会修改整台机器的 DNS 和证书信任配置，把配置中的 API 域名指向本机 `127.0.0.55` 上的 Envoy。路由和记录是两回事：要记录哪些服务，仍需用 `snoop watch` 选择。
 
@@ -115,7 +123,7 @@ snoop live
 `snoop envoy off` 取消 DNS 分流，保留回环地址上的配置。`snoop envoy off --clean` 还会停用 `snoop-dnsmasq` 和 `dnsmasq.service`，删除重定向规则和回环地址，清除 CA 相关的环境变量设置，但不会从证书信任库中移除该 CA。
 
 <details>
-<summary>采集方式和文件格式：<code>snoop help</code> 英文原文</summary>
+<summary>Linux 采集方式和文件格式：<code>snoop help</code> 英文原文</summary>
 
 ```text
 MODES
@@ -183,14 +191,13 @@ FILES
 
 ## 从源码构建
 
-`rust-toolchain.toml` 将 Rust 版本固定为 `1.100.0`，测试还会调用 `node` 和 `python3`。在仓库目录中构建并运行检查：
+`rust-toolchain.toml` 指定的 Rust 版本为 `1.100.0`。在仓库根目录运行：
 
 ```sh
-cargo build --release --locked
-./scripts/gate.sh
+cargo build --release --locked --bin snoop
 ```
 
-编译出的程序位于 `target/release/snoop`。检查脚本依次检查 Git 仓库规范、代码格式、Clippy 和测试，最后执行发布构建；它不会安装程序，也不会重启服务。
+将 `target/release` 加入 `PATH`，运行 `snoop --version` 检查程序能否启动。在 Linux 上可运行 `./scripts/gate.sh` 检查代码格式、运行 Clippy 和测试，最后编译发布版。测试还会调用 `node` 和 `python3`。
 
 ---
 

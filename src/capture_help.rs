@@ -16,7 +16,8 @@ use crate::proxy::capture_jsonl_glob;
 /// `request.target_host`. The capture path is not split by host.
 pub const HOST_FILTER: &str = "request.target_host";
 
-/// Shared with `snoop --help` and the README "Where captures go" section.
+/// Linux manual mirrored in the READMEs.
+#[cfg(target_os = "linux")]
 pub const LAYOUT_RULES: &str = r#"MODES
   Capture a command:
     snoop capture -- <cmd>              Record network traffic through a local proxy.
@@ -78,7 +79,23 @@ FILES
     snoop stub --cassette <capture.jsonl>
 "#;
 
-/// `LOG_DIR`, else `~/.cache/snoop` (`$XDG_CACHE_HOME/snoop`).
+#[cfg(not(target_os = "linux"))]
+pub const LAYOUT_RULES: &str = r#"MODES
+  snoop capture -- <cmd>                    Record network traffic through a local proxy.
+  snoop capture --transport stdio -- <cmd>  Record child stdin, stdout, and stderr only.
+  snoop capture --transport both -- <cmd>   Record both under one run ID.
+  snoop live                                Inspect saved exchanges.
+
+FILES
+  LOG_DIR overrides the platform cache directory. Use --log-dir for stdio-only
+  capture. Look for capture_<YYYYmmdd_HHMMSS>.jsonl under the resolved root:
+    network: <allocated-port>/<run-id>/
+    stdio:   stdio/<channel>/
+  Keep sidecars/ with the recordings. The default --targets full writes
+  unredacted payloads; see snoop capture --help for other profiles.
+"#;
+
+/// `LOG_DIR`, else the platform cache directory followed by `snoop`.
 pub fn log_root() -> String {
     std::env::var("LOG_DIR").unwrap_or_else(|_| default_log_root())
 }
@@ -99,8 +116,10 @@ pub fn watch_capture_root(log_root: &str) -> String {
 
 /// Full manual printed by `snoop help`.
 pub fn after_help(root: &str) -> String {
-    let watch = watch_capture_root(root);
-    format!("Resolved capture root: {root}\nWatch capture root: {watch}\n\n{LAYOUT_RULES}")
+    let paths = format!("Resolved capture root: {root}\n");
+    #[cfg(target_os = "linux")]
+    let paths = format!("{paths}Watch capture root: {}\n", watch_capture_root(root));
+    format!("{paths}\n{LAYOUT_RULES}")
 }
 
 /// Two-line footer attached to `--help`.
@@ -340,9 +359,16 @@ mod tests {
         let root = "/tmp/snoop-capture-help-root";
         let help = after_help(root);
         assert!(help.contains(&format!("Resolved capture root: {root}")));
+        #[cfg(target_os = "linux")]
         assert!(help.contains(&watch_capture_root(root)));
         assert!(help.contains(LAYOUT_RULES));
         assert!(help.contains("capture_<YYYYmmdd_HHMMSS>.jsonl"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_manual_matches_readme() {
+        let help = LAYOUT_RULES;
         assert!(help.contains("snoop tool-contract"));
         assert!(help.contains("snoop diff"));
         assert!(help.contains("snoop db import"));

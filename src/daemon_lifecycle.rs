@@ -160,7 +160,10 @@ impl Drop for DaemonProcess {
     fn drop(&mut self) {
         let pid = self.child.id();
         if self.child.try_wait().is_ok_and(|status| status.is_none()) {
+            #[cfg(unix)]
             let _ = Command::new("kill").arg(pid.to_string()).output();
+            #[cfg(not(unix))]
+            let _ = self.child.kill();
             let deadline = Instant::now() + Duration::from_secs(5);
             while !self.child.try_wait().is_ok_and(|status| status.is_some()) {
                 if Instant::now() >= deadline {

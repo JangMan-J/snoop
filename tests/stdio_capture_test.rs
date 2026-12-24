@@ -14,6 +14,8 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 use walkdir::WalkDir;
 
+const PYTHON: &str = if cfg!(windows) { "python" } else { "python3" };
+
 fn snoop_bin() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_snoop"))
 }
@@ -87,7 +89,7 @@ fn mcp_ndjson_roundtrip_is_byte_transparent_and_pairs_exchanges() {
         + "\n";
 
     // Baseline direct execution without snoop
-    let mut direct = Command::new("python3")
+    let mut direct = Command::new(PYTHON)
         .arg(&server)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -114,7 +116,7 @@ fn mcp_ndjson_roundtrip_is_byte_transparent_and_pairs_exchanges() {
             "--channel",
             "shelf-mcp",
             "--",
-            "python3",
+            PYTHON,
             server.to_str().unwrap(),
         ])
         .stdin(Stdio::piped())
@@ -315,7 +317,7 @@ for raw in sys.stdin:
             "--channel",
             "agy",
             "--",
-            "python3",
+            PYTHON,
             "-u",
             "-c",
             acp_script,
@@ -502,7 +504,7 @@ while True:
             "--channel",
             "lsp-mcp",
             "--",
-            "python3",
+            PYTHON,
             "-u",
             "-c",
             cl_server,
@@ -571,9 +573,9 @@ fn child_exit_with_open_parent_stdin_does_not_hang_and_unanswered_rpc_is_flagged
             "--channel",
             "quick-exit",
             "--",
-            "python3",
+            PYTHON,
             "-c",
-            "import sys; sys.stdout.write('hello open stdin\\n'); sys.stdout.flush()",
+            "import sys; sys.stdout.buffer.write(b'hello open stdin\\n'); sys.stdout.flush()",
         ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -626,7 +628,7 @@ fn child_exit_with_open_parent_stdin_does_not_hang_and_unanswered_rpc_is_flagged
             "--channel",
             "crash-rpc",
             "--",
-            "python3",
+            PYTHON,
             "-c",
             "import sys; sys.stdin.readline(); raise SystemExit(7)",
         ])
@@ -711,7 +713,7 @@ while True:
             "--channel",
             "sigterm-ch",
             "--",
-            "python3",
+            PYTHON,
             "-u",
             "-c",
             &script,
@@ -790,7 +792,7 @@ fn bodyless_stdio_profiles_do_not_copy_rpc_payloads_to_disk() {
         let mut child = Command::new(snoop_bin())
             .args(["capture", "--transport", "stdio", "--log-dir"])
             .arg(tmp.path())
-            .args(["--channel", "demo", "--targets", profile, "--", "python3"])
+            .args(["--channel", "demo", "--targets", profile, "--", PYTHON])
             .arg(repo_root().join("tests/support/mcp_server.py"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -864,7 +866,7 @@ for raw in sys.stdin:
         if let Some(t) = targets {
             cmd.args(["--targets", t]);
         }
-        cmd.args(["--", "python3", "-u", "-c", &script]);
+        cmd.args(["--", PYTHON, "-u", "-c", &script]);
         let mut proc = cmd
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -1014,7 +1016,7 @@ sys.stdout.flush()
             "--transport",
             "both",
             "--",
-            "python3",
+            PYTHON,
             "-u",
             "-c",
             &dual_script,
@@ -1198,7 +1200,7 @@ for raw in sys.stdin:
             "redacted",
             "--provenance",
             "--",
-            "python3",
+            PYTHON,
             "-u",
             "-c",
             &acp_script,
@@ -1426,7 +1428,7 @@ while True:
             "--targets",
             "full",
             "--",
-            "python3",
+            PYTHON,
             "-u",
             "-c",
             server,

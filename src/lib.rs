@@ -18,9 +18,13 @@ pub mod corpus;
 pub mod daemon_lifecycle;
 pub mod db;
 pub mod diff;
+#[cfg(target_os = "linux")]
 pub mod envoy_ext_proc;
+#[cfg(target_os = "linux")]
 pub mod envoy_sni;
+#[cfg(target_os = "linux")]
 pub mod envoy_sni_host;
+#[cfg(target_os = "linux")]
 pub mod envoy_tap;
 pub mod harness;
 pub mod harness_runner;
@@ -42,6 +46,7 @@ pub mod redact;
 pub mod replay;
 pub mod reported_model;
 pub mod semantic_diff;
+#[cfg(target_os = "linux")]
 pub mod setup;
 pub mod shape_extractor;
 pub mod stdio;
@@ -52,7 +57,9 @@ pub mod tls_authority;
 pub mod upstream;
 pub mod viewport;
 pub mod views;
+#[cfg(target_os = "linux")]
 pub mod watch;
+#[cfg(target_os = "linux")]
 pub mod watch_picker;
 pub mod websocket;
 mod ws_reconstruct;

@@ -20,24 +20,68 @@ jobs:
       matrix:
         include:
           - runner: ubuntu-24.04
-            arch: x86_64
+            target: x86_64-unknown-linux-gnu
           - runner: ubuntu-24.04-arm
-            arch: aarch64
+            target: aarch64-unknown-linux-gnu
+          - runner: macos-15
+            target: aarch64-apple-darwin
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+          - runner: windows-2025
+            target: x86_64-pc-windows-msvc
     runs-on: ${{ matrix.runner }}
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      ARCHIVE: snoop-${{ needs.version.outputs.version }}-${{ matrix.arch }}-unknown-linux-gnu.tar.gz
+      TARGET: ${{ matrix.target }}
+      ARCHIVE: snoop-${{ needs.version.outputs.version }}-${{ matrix.target }}.${{ matrix.runner == 'windows-2025' && 'zip' || 'tar.gz' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - run: cargo build --release --locked --bin snoop
-      - name: Check and package executable
+      - name: Build and verify the native executable
+        shell: bash
         run: |
+          test "$(rustc --print host-tuple)" = "$TARGET"
+          cargo build --release --locked --bin snoop
           test "$(target/release/snoop --version)" = "snoop $VERSION"
-          tar -czf "$ARCHIVE" README.md LICENSE rulesets -C target/release snoop
+          cargo test --release --locked --test stdio_capture_test -- --exact \
+            mcp_ndjson_roundtrip_is_byte_transparent_and_pairs_exchanges \
+            child_exit_with_open_parent_stdin_does_not_hang_and_unanswered_rpc_is_flagged
+      - name: Package Linux and macOS
+        if: runner.os != 'Windows'
+        run: tar -czf "$ARCHIVE" README.md README.zh-CN.md LICENSE rulesets assets -C target/release snoop
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path target/release/snoop.exe, README.md, README.zh-CN.md, LICENSE, rulesets, assets -DestinationPath $env:ARCHIVE
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           archive: false
           path: ${{ env.ARCHIVE }}
           if-no-files-found: error
+
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          merge-multiple: true
+          skip-decompress: true
+      - name: Verify the complete release set
+        run: |
+          for target in {x86_64,aarch64}-{unknown-linux-gnu,apple-darwin}; do
+            tar -tzf "snoop-$VERSION-$target.tar.gz" snoop
+          done
+          unzip -t "snoop-$VERSION-x86_64-pc-windows-msvc.zip" snoop.exe
+      - name: Publish the version bump
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes \
+            snoop-"$VERSION"-*.tar.gz snoop-"$VERSION"-*.zip

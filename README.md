@@ -12,7 +12,7 @@
 
 `snoop` records HTTP requests, server-sent events (SSE) and WebSocket messages between a client and a model provider. It can also run a local JSON-RPC process, such as an MCP server, and record both sides of the conversation. Recordings are local JSONL files, one exchange per line, with references to the payloads stored beside them.
 
-The default `full` profile writes unredacted bytes to disk, including prompts, tool results and credentials. Keep the capture directory private and record only traffic you're authorized to inspect. A recorded request still goes to the provider. `snoop` runs on Linux.
+The default `full` profile writes unredacted bytes to disk, including prompts, tool results and credentials. Keep the capture directory private and record only traffic you're authorized to inspect. A recorded request still goes to the provider. The CLI builds on Linux, macOS and Windows. Background recording and Envoy routing require Linux.
 
 ## What it does
 
@@ -20,17 +20,25 @@ The default `full` profile writes unredacted bytes to disk, including prompts, t
 - **Pairs JSON-RPC messages.** Stdio capture matches requests with replies in either direction and records notifications. It reads newline-delimited and `Content-Length` framing.
 - **Shows tool use.** `snoop tool-contract` reports which tools a client offered, which ones the model called and what came back.
 - **Compares recordings offline.** `snoop diff` writes a JSON report without resending anything. `--semantic` pairs up exchanges and summarizes structural changes.
-- **Records in the background.** `snoop watch` keeps recording the providers you select, 24 hours by default.
+- **Records in the background on Linux.** `snoop watch` keeps recording the providers you select, 24 hours by default.
 
 ## Get started
 
-Install from crates.io. You need a current Rust toolchain and a C compiler.
+Download an archive for your platform from [GitHub Releases](https://github.com/JangMan-J/snoop/releases). Extract it and put the directory containing `snoop` or `snoop.exe` on `PATH`. Version `0.11.1` is Linux-only. For macOS or Windows, [build from source](#build-from-source) if your platform isn't listed.
+
+<details>
+<summary>Install from crates.io with Cargo</summary>
+
+You need a current Rust toolchain and a C compiler.
 
 ```sh
 cargo install --locked llm-snoop
 ```
 
-The package is `llm-snoop`; the command is `snoop`. Record a request with `curl`. No API key or model account is needed, but the request does go to Anthropic.
+The package is `llm-snoop`; the command is `snoop`. Use the source build on macOS and Windows if Cargo selects `0.11.1`.
+</details>
+
+On Linux, record a request with `curl`. No API key or model account is needed, but the request does go to Anthropic.
 
 ```sh
 snoop capture -- curl -sS https://api.anthropic.com/v1/models
@@ -56,8 +64,8 @@ In the viewer, `←` and `→` move between exchanges, `Tab` switches capture fi
 | `snoop capture -- <cmd>` | Records a command's network traffic. `snoop capture -- "$SHELL" -i` records a child shell until you exit it. |
 | `snoop capture --transport stdio -- <cmd>` | Records stdin, stdout and stderr with no proxy. |
 | `snoop live` | Shows recorded exchanges in the terminal. |
-| `snoop watch` | Selects providers to record in the background. `snoop watch off` stops. |
-| `snoop status` | Shows the active proxy, watch and Envoy routes. |
+| `snoop watch` | Linux only. Selects providers to record in the background. `snoop watch off` stops. |
+| `snoop status` | Shows proxy status and, on Linux, Watch and Envoy status. |
 | `snoop help` | Prints capture directories, routing modes and file layout. |
 | `snoop tool-contract <capture.jsonl>` | Prints routes, tools, calls and responses. |
 | `snoop diff <left.jsonl> <right.jsonl>` | Compares two recordings. |
@@ -66,7 +74,7 @@ In the viewer, `←` and `→` move between exchanges, `Tab` switches capture fi
 | `snoop db export-contract --capture <capture.jsonl> --out <export.ndjson>` | Exports `snoop.contract.v3` records and a `bytes/` directory. Add `--evidence-class mock-serialization` for data from a local fixture. |
 | `snoop stub --cassette <capture.jsonl>` | Serves recorded replies on `127.0.0.1:18400`. |
 | `snoop replay wire --capture <capture.jsonl> --target-url <url>` | Sends recorded HTTP requests again. This can repeat the original operation, so target a test endpoint you control. |
-| `snoop setup` | Walks through Envoy routing, background recording and the agent skill. |
+| `snoop setup` | Linux only. Walks through Envoy routing, background recording and the agent skill. |
 
 ## How it works
 
@@ -76,7 +84,7 @@ An existing proxy is reused only if its recording profile matches the one you as
 
 ### Where recordings go
 
-The log root is `$LOG_DIR` if set, then `$XDG_CACHE_HOME/snoop`, usually `~/.cache/snoop`. Capture files are named `capture_*.jsonl`.
+`snoop help` prints the log root. Set `LOG_DIR` to override it. The default is `~/.cache/snoop` on Linux (under `$XDG_CACHE_HOME` if set), `~/Library/Caches/snoop` on macOS and `%LOCALAPPDATA%\snoop` on Windows. Look for `capture_*.jsonl` under that root.
 
 | Recorded with | Capture directory under the root | Payloads |
 | --- | --- | --- |
@@ -85,7 +93,7 @@ The log root is `$LOG_DIR` if set, then `$XDG_CACHE_HOME/snoop`, usually `~/.cac
 | `snoop watch`, proxy | `watch/9990/<channel>/` | `watch/sidecars/` |
 | `snoop watch`, Envoy | `watch/443/<channel>/` | `watch/sidecars/` |
 
-Filter on `request.target_host` for the provider and `channel` for the client. The proxy takes the channel from the `X-Snoop-Channel` header, then the port allocation, then the local peer process, and falls back to `default`. `request.harness` is whatever the client says about itself, so it does not identify a process.
+Filter on `request.target_host` for the provider and `channel` for the client. The proxy takes the channel from the `X-Snoop-Channel` header, then the port allocation, then (on Linux) the local peer process, and falls back to `default`. `request.harness` is whatever the client says about itself, so it does not identify a process.
 
 ### What gets kept
 
@@ -100,13 +108,13 @@ Filter on `request.target_host` for the provider and `channel` for the client. T
 
 Review a recording before sharing it: URLs, model names and tool names can be sensitive in any profile. A new profile does not clean up old recordings, and exporting later cannot restore omitted bytes.
 
-### Background recording
+### Background recording on Linux
 
 `snoop watch` shows the timer, selected providers, route and capture files on one screen. `Space` previews a change, `Enter` applies it and `r` restarts the timer. `--hours 0` removes the time limit, and `--json` prints a read-only snapshot.
 
 `Now listening on …` means the daemon answered. Start your client after that, or restart one that was already running. A listening proxy does not prove your client used it, so check for saved exchanges.
 
-### Envoy routing
+### Envoy routing on Linux
 
 `snoop envoy on` is for clients that ignore proxy settings. It needs elevated privileges and changes DNS and certificate trust for the whole machine, sending the configured API domains to local Envoy on `127.0.0.55`. Routing and recording are separate: you still choose providers with `snoop watch`.
 
@@ -115,7 +123,7 @@ Review a recording before sharing it: URLs, model names and tool names can be se
 `snoop envoy off` detaches split DNS and keeps the loopback setup. `snoop envoy off --clean` also disables `snoop-dnsmasq` and `dnsmasq.service`, removes the redirect and loopback address, and clears the CA environment settings. It does not remove the CA from trust stores.
 
 <details>
-<summary>Capture modes and file formats: original <code>snoop help</code> output</summary>
+<summary>Linux capture modes and file formats: original <code>snoop help</code> output</summary>
 
 ```text
 MODES
@@ -183,14 +191,13 @@ FILES
 
 ## Build from source
 
-`rust-toolchain.toml` pins Rust `1.100.0`, and the tests also call `node` and `python3`. Build and run the checks from a checkout:
+`rust-toolchain.toml` pins Rust `1.100.0`. From the repository root:
 
 ```sh
-cargo build --release --locked
-./scripts/gate.sh
+cargo build --release --locked --bin snoop
 ```
 
-The binary is `target/release/snoop`. The gate checks Git hygiene, formatting, Clippy and tests, then builds a release. It does not install anything or restart services.
+Add `target/release` to `PATH`. To check the executable on any platform, run `snoop --version`. On Linux, run `./scripts/gate.sh` for formatting, Clippy, tests and a release build. The tests also use `node` and `python3`.
 
 ---
 

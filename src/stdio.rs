@@ -1849,6 +1849,8 @@ pub fn capture_command(
     let child_stdout = child.stdout.take().context("child stdout was not piped")?;
     let child_stderr = child.stderr.take().context("child stderr was not piped")?;
 
+    #[cfg(windows)]
+    let stop = &std::sync::atomic::AtomicBool::new(false);
     let (exchanges_written, shutdown) =
         std::thread::scope(|scope| -> Result<(u64, ShutdownKind)> {
             let recorder = Arc::new(Mutex::new(SessionRecorder::new(
@@ -1860,7 +1862,8 @@ pub fn capture_command(
             )));
 
             #[cfg(unix)]
-            let (wake_read_fd, wake_write_fd) = create_wakeup_pipe()?;
+            let (wake_read_fd, wake_write_fd) =
+                std::io::pipe().context("creating stdio wakeup pipe")?;
 
             // 1. stdout pump: child_stdout -> journal/recorder -> parent stdout
             let rec_out = Arc::clone(&recorder);
@@ -1956,6 +1959,8 @@ pub fn capture_command(
 
             // 3. stdin pump: pollable parent stdin -> journal/recorder -> child_stdin
             let rec_in = Arc::clone(&recorder);
+            #[cfg(windows)]
+            let (thread_tx, thread_rx) = mpsc::channel();
             let stdin_handle = scope.spawn(move || -> bool {
                 #[cfg(unix)]
                 {
@@ -1963,7 +1968,24 @@ pub fn capture_command(
                 }
                 #[cfg(not(unix))]
                 {
-                    pump_stdin_portable(child_stdin, &rec_in)
+                    #[cfg(windows)]
+                    {
+                        use std::os::windows::io::BorrowedHandle;
+                        use windows_sys::Win32::System::Threading::GetCurrentThread;
+                        // The pseudo-handle names the calling thread, so duplicate it here.
+                        let thread = unsafe { BorrowedHandle::borrow_raw(GetCurrentThread()) };
+                        let handle = thread.try_clone_to_owned();
+                        let ready = handle.is_ok();
+                        if thread_tx.send(handle).is_err() || !ready {
+                            return false;
+                        }
+                    }
+                    pump_stdin_portable(
+                        child_stdin,
+                        &rec_in,
+                        #[cfg(windows)]
+                        stop,
+                    )
                 }
             });
 
@@ -2007,6 +2029,23 @@ pub fn capture_command(
             #[cfg(unix)]
             drop(wake_write_fd);
 
+            #[cfg(windows)]
+            {
+                use std::os::windows::io::AsRawHandle;
+                use windows_sys::Win32::System::IO::CancelSynchronousIo;
+                stop.store(true, Ordering::Release);
+                let thread = thread_rx.recv()?.context("opening stdin thread handle")?;
+                // A read can start just after the stop check. Retry until the pump
+                // exits, holding the recorder lock so we cannot cancel journal I/O.
+                while !stdin_handle.is_finished() {
+                    {
+                        let _guard = recorder.lock();
+                        // SAFETY: the duplicated handle stays owned until the pump exits.
+                        unsafe { CancelSynchronousIo(thread.as_raw_handle()) };
+                    }
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            }
             let stdin_eof = stdin_handle.join().unwrap_or(false);
 
             let shutdown = if let Some(sig) = forwarded_sig {
@@ -2053,24 +2092,8 @@ pub fn capture_command(
 }
 
 #[cfg(unix)]
-fn create_wakeup_pipe() -> Result<(std::os::fd::OwnedFd, std::os::fd::OwnedFd)> {
-    use std::os::fd::FromRawFd;
-    let mut fds = [0i32; 2];
-    let rc = unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) };
-    if rc != 0 {
-        return Err(std::io::Error::last_os_error()).context("creating stdio wakeup pipe");
-    }
-    unsafe {
-        Ok((
-            std::os::fd::OwnedFd::from_raw_fd(fds[0]),
-            std::os::fd::OwnedFd::from_raw_fd(fds[1]),
-        ))
-    }
-}
-
-#[cfg(unix)]
 fn pump_stdin_unix(
-    wake_read: std::os::fd::OwnedFd,
+    wake_read: std::io::PipeReader,
     mut child_stdin: std::process::ChildStdin,
     recorder: &Arc<Mutex<SessionRecorder<'_>>>,
 ) -> bool {
@@ -2148,11 +2171,16 @@ fn pump_stdin_unix(
 fn pump_stdin_portable(
     mut child_stdin: std::process::ChildStdin,
     recorder: &Arc<Mutex<SessionRecorder<'_>>>,
+    #[cfg(windows)] stop: &std::sync::atomic::AtomicBool,
 ) -> bool {
     let mut stdin = std::io::stdin();
     let mut buf = [0u8; 16384];
     let mut hit_eof = false;
     loop {
+        #[cfg(windows)]
+        if stop.load(Ordering::Acquire) {
+            break;
+        }
         match stdin.read(&mut buf) {
             Ok(0) => {
                 hit_eof = true;
